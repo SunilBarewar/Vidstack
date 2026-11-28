@@ -10,9 +10,27 @@ export interface UploadedPart {
 /** S3 upload ids can contain characters that aren't safe in a URL path. */
 const uploadPath = (uploadId: string) => `/uploads/${encodeURIComponent(uploadId)}`;
 
+/** An upload that was started but never finished, as the server remembers it. */
+export interface UnfinishedUpload {
+  uploadId: string;
+  key: string;
+  filename: string;
+  mimeType: string;
+  sizeBytes: number;
+  /** `File.lastModified` of the file it was started from. `null` for older uploads. */
+  lastModified: number | null;
+  createdAt: string;
+}
+
+/**
+ * Uploads this browser session finished or cancelled. The server list can still show them for
+ * a moment (a cancel is still on its way), so they're left out of it.
+ */
+const endedUploadIds = new Set<string>();
+
 /** Starts a multipart upload. The server picks the S3 key. */
 export function createUpload(
-  file: { filename: string; mimeType: string; size: number },
+  file: { filename: string; mimeType: string; size: number; lastModified?: number },
   signal?: AbortSignal,
 ) {
   return apiRequest<{ uploadId: string; key: string }>("/uploads", {
@@ -39,19 +57,36 @@ export async function listParts(uploadId: string, signal?: AbortSignal) {
 }
 
 /** Joins the parts into the final file. */
-export function completeUpload(
+export async function completeUpload(
   uploadId: string,
   parts: { PartNumber: number; ETag: string }[],
   signal?: AbortSignal,
 ) {
-  return apiRequest<{ location?: string }>(`${uploadPath(uploadId)}/complete`, {
+  const result = await apiRequest<{ location?: string }>(`${uploadPath(uploadId)}/complete`, {
     method: "POST",
     body: { parts },
     signal,
   });
+  endedUploadIds.add(uploadId);
+  return result;
 }
 
 /** Cancels the upload and deletes the parts uploaded so far. */
 export async function abortUpload(uploadId: string, signal?: AbortSignal) {
-  await apiRequest(uploadPath(uploadId), { method: "DELETE", signal });
+  // Hide it right away, even though the server is still processing the cancel.
+  endedUploadIds.add(uploadId);
+  try {
+    await apiRequest(uploadPath(uploadId), { method: "DELETE", signal });
+  } catch (error) {
+    endedUploadIds.delete(uploadId);
+    throw error;
+  }
+}
+
+/** The account's unfinished uploads, newest first. */
+export async function listUnfinishedUploads(signal?: AbortSignal): Promise<UnfinishedUpload[]> {
+  const { uploads } = await apiRequest<{ uploads: UnfinishedUpload[] }>("/uploads/in-progress", {
+    signal,
+  });
+  return uploads.filter((upload) => !endedUploadIds.has(upload.uploadId));
 }

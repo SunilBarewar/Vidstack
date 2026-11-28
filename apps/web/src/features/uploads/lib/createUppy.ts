@@ -63,6 +63,8 @@ export function createUppy() {
         filename: file.name ?? "video",
         mimeType: file.type,
         size: file.size,
+        // Lets us recognise this same file later, if the upload is interrupted.
+        lastModified: file.data instanceof File ? file.data.lastModified : undefined,
       });
     },
 
