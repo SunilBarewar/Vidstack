@@ -1,4 +1,4 @@
-import { VideoUploader } from "@/components/VideoUploader";
+import { VideoUploader } from "@/features/uploads/components/VideoUploader";
 
 export function App() {
   return (

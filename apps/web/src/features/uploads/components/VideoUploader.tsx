@@ -2,7 +2,7 @@ import AwsS3 from "@uppy/aws-s3";
 import Uppy from "@uppy/core";
 import Dashboard from "@uppy/react/dashboard";
 import { useState } from "react";
-import { abortUpload, completeUpload, createUpload, listParts, signPart } from "@/lib/uploads";
+import { abortUpload, completeUpload, createUpload, listParts, signPart } from "@/features/uploads/api/uploads";
 import "@uppy/core/css/style.min.css";
 import "@uppy/dashboard/css/style.min.css";
 

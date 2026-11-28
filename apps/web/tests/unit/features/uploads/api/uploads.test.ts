@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { abortUpload, completeUpload, listParts, signPart } from "@/lib/uploads";
+import { abortUpload, completeUpload, listParts, signPart } from "@/features/uploads/api/uploads";
 
 function stubFetch(data: unknown) {
   const fetchMock = vi.fn<typeof fetch>(
