@@ -4,6 +4,8 @@ export class HttpError extends Error {
     readonly status: number,
     message: string,
     readonly code = "error",
+    /** Sent to the client as `error.details`, such as per-field validation errors. */
+    readonly details?: unknown,
   ) {
     super(message);
     this.name = "HttpError";

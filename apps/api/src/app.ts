@@ -1,12 +1,12 @@
 import { randomUUID } from "node:crypto";
 import cors from "cors";
 import express, { type Express } from "express";
-import { rateLimit } from "express-rate-limit";
 import helmet from "helmet";
 import { pinoHttp } from "pino-http";
 import { env } from "@/config/env";
 import type { Logger } from "@/logger";
 import { errorHandler, notFound } from "@/middleware/error-handler";
+import { createRateLimit } from "@/middleware/rate-limit";
 import { healthRouter, type ReadinessCheck } from "@/routes/health";
 
 export interface AppDependencies {
@@ -55,14 +55,7 @@ export function createApp({ logger, checkReadiness }: AppDependencies): Express 
   // Health checks sit before the rate limiter so probes are never throttled.
   app.use("/health", healthRouter(checkReadiness));
 
-  app.use(
-    rateLimit({
-      windowMs: env.RATE_LIMIT_WINDOW_MS,
-      limit: env.RATE_LIMIT_MAX,
-      standardHeaders: "draft-8",
-      legacyHeaders: false,
-    }),
-  );
+  app.use(createRateLimit(env.RATE_LIMIT_MAX));
   app.use(express.json({ limit: "1mb" }));
 
   // Feature routes go here.

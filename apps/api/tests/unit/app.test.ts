@@ -58,7 +58,9 @@ describe("errors", () => {
   it("returns a JSON 404 for unknown routes", async () => {
     const res = await request(buildApp()).get("/nope").set("x-request-id", "req-1").expect(404);
     expect(res.body).toEqual({
-      error: { code: "not_found", message: "Route GET /nope not found", requestId: "req-1" },
+      success: false,
+      message: "Route GET /nope not found",
+      error: { code: "not_found", requestId: "req-1" },
     });
   });
 
@@ -80,9 +82,10 @@ describe("errors", () => {
     app.use(errorHandler);
 
     const res = await request(app).get("/boom").expect(500);
-    expect(res.body.error).toMatchObject({
-      code: "internal_error",
+    expect(res.body).toMatchObject({
+      success: false,
       message: "Internal server error",
+      error: { code: "internal_error" },
     });
     expect(JSON.stringify(res.body)).not.toContain("secret");
   });
@@ -96,7 +99,11 @@ describe("errors", () => {
     app.use(errorHandler);
 
     const res = await request(app).get("/gone").expect(410);
-    expect(res.body.error).toMatchObject({ code: "video_deleted", message: "Video was deleted" });
+    expect(res.body).toMatchObject({
+      success: false,
+      message: "Video was deleted",
+      error: { code: "video_deleted" },
+    });
   });
 });
 
@@ -120,6 +127,7 @@ describe("security", () => {
     setEnv({ RATE_LIMIT_MAX: 1 });
     const app = buildApp();
     await request(app).get("/anything").expect(404);
-    await request(app).get("/anything").expect(429);
+    const res = await request(app).get("/anything").expect(429);
+    expect(res.body).toMatchObject({ success: false, error: { code: "rate_limited" } });
   });
 });

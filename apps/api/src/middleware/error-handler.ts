@@ -1,12 +1,13 @@
 import type { ErrorRequestHandler, RequestHandler } from "express";
 import { HttpError } from "@/errors";
+import { sendError } from "@/utils/response";
 
 export const notFound: RequestHandler = (req, _res, next) => {
   next(new HttpError(404, `Route ${req.method} ${req.path} not found`, "not_found"));
 };
 
 /**
- * Turns any error into a JSON response. Client errors (4xx) keep their message;
+ * Turns any error into the standard error response (see `ErrorResponse`). Client errors (4xx) keep their message;
  * server errors (5xx) are logged in full and returned as a generic message so
  * internals never leak to clients.
  */
@@ -23,13 +24,13 @@ export const errorHandler: ErrorRequestHandler = (error: unknown, req, res, next
     req.log.error({ err: error }, "request failed");
   }
 
-  res.status(status).json({
-    error: {
-      code:
-        error instanceof HttpError ? error.code : isServerError ? "internal_error" : "bad_request",
-      message: isServerError ? "Internal server error" : getMessage(error),
-      requestId: req.id,
-    },
+  sendError(res, {
+    status,
+    message: isServerError ? "Internal server error" : getMessage(error),
+    code:
+      error instanceof HttpError ? error.code : isServerError ? "internal_error" : "bad_request",
+    details: error instanceof HttpError && !isServerError ? error.details : undefined,
+    requestId: String(req.id),
   });
 };
 
