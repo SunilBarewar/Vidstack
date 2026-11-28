@@ -8,6 +8,8 @@ interface AuthLayoutProps {
   children: ReactNode;
 }
 
+const YEAR = new Date().getFullYear();
+
 /** Split screen: the form on the left, the brand panel on the right (large screens only). */
 export function AuthLayout({ title, subtitle, children }: AuthLayoutProps) {
   return (
@@ -25,12 +27,8 @@ export function AuthLayout({ title, subtitle, children }: AuthLayoutProps) {
           </div>
         </main>
 
-        <p className="text-center text-[13px] text-fg-subtle lg:text-left">
-          © {new Date().getFullYear()} VidStack
-        </p>
+        <p className="text-center text-[13px] text-fg-subtle lg:text-left">© {YEAR} VidStack</p>
       </div>
-
-
     </div>
   );
 }

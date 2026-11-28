@@ -7,7 +7,12 @@ import { PasswordField } from "@/components/ui/PasswordField";
 import { TextField } from "@/components/ui/TextField";
 import { fieldErrorsFrom } from "@/features/auth/api/auth";
 import { AuthLayout } from "@/features/auth/components/AuthLayout";
-import { formErrorMessage, hasErrors, validateEmail, type FieldErrors } from "@/features/auth/utils/validation";
+import {
+  formErrorMessage,
+  hasErrors,
+  validateEmail,
+  type FieldErrors,
+} from "@/features/auth/utils/validation";
 
 type Field = "email" | "password";
 
@@ -68,7 +73,6 @@ export function LoginPage() {
           autoComplete="email"
           inputMode="email"
           placeholder="you@example.com"
-          autoFocus
           value={values.email}
           onChange={(e) => update("email", e.target.value)}
           error={errors.email}
@@ -83,7 +87,13 @@ export function LoginPage() {
           error={errors.password}
         />
 
-        <Button type="submit" fullWidth loading={pending} loadingText="Logging in…" className="mt-1">
+        <Button
+          type="submit"
+          fullWidth
+          loading={pending}
+          loadingText="Logging in…"
+          className="mt-1"
+        >
           Log in
         </Button>
       </form>

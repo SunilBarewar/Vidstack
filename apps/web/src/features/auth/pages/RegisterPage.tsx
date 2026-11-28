@@ -33,7 +33,11 @@ function validate(values: Record<Field, string>): FieldErrors<Field> {
 export function RegisterPage() {
   const { register } = useAuth();
   const location = useLocation();
-  const [values, setValues] = useState<Record<Field, string>>({ name: "", email: "", password: "" });
+  const [values, setValues] = useState<Record<Field, string>>({
+    name: "",
+    email: "",
+    password: "",
+  });
   const [errors, setErrors] = useState<FieldErrors<Field>>({});
   const [formError, setFormError] = useState<string | null>(null);
   const [submitted, setSubmitted] = useState(false);
@@ -88,7 +92,6 @@ export function RegisterPage() {
           name="name"
           autoComplete="name"
           placeholder="Ada Lovelace"
-          autoFocus
           maxLength={100}
           value={values.name}
           onChange={(e) => update("name", e.target.value)}
