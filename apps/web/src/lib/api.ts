@@ -25,6 +25,8 @@ export async function apiRequest<T>(
   path: string,
   { method = "GET", body, signal }: ApiRequestOptions = {},
 ): Promise<T> {
+  // Always same-origin: in development Vite proxies `/api` to the API (see `API_URL` in
+  // `.env`), so the auth cookie is sent without any CORS setup.
   const response = await fetch(`/api${path}`, {
     method,
     signal,
