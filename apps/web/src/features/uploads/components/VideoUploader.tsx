@@ -9,8 +9,8 @@ import { createUppy } from "@/features/uploads/lib/createUppy";
 import { fileStatus } from "@/features/uploads/utils/fileStatus";
 
 /**
- * Uploads one video: pick or drop it and it starts right away, with pause, resume, retry and
- * cancel. Uppy runs the transfer; every piece of UI here is our own.
+ * Uploads one video: pick or drop it, check it, then start the upload, with pause, resume,
+ * retry and cancel. Uppy runs the transfer; every piece of UI here is our own.
  *
  * Self-contained on purpose, so it can later move into a dialog unchanged.
  */

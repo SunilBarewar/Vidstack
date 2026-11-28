@@ -23,7 +23,7 @@ const tile: Record<FileStatus, string> = {
 };
 
 const pill: Record<FileStatus, { label: string; className: string }> = {
-  queued: { label: "Starting", className: "bg-primary-soft text-primary-text" },
+  queued: { label: "Ready", className: "bg-primary-soft text-primary-text" },
   uploading: { label: "Uploading", className: "bg-primary-soft text-primary-text" },
   paused: { label: "Paused", className: "bg-surface-muted text-fg-muted" },
   complete: { label: "Uploaded", className: "bg-success-soft text-success" },
@@ -36,6 +36,9 @@ export function UploadCard({ uppy, file, savedBytes }: UploadCardProps) {
   const name = file.name ?? "Untitled video";
   const total = file.size ?? 0;
   const [confirmingCancel, setConfirmingCancel] = useState(false);
+  // From clicking "Start upload" until Uppy reports the upload has begun.
+  const [startClicked, setStartClicked] = useState(false);
+  const starting = startClicked && status === "queued";
 
   // While paused, show only what S3 has kept; bytes of unfinished parts are sent again.
   const shownBytes = status === "paused" ? Math.min(savedBytes, total) : bytesUploaded(file);
@@ -71,7 +74,14 @@ export function UploadCard({ uppy, file, savedBytes }: UploadCardProps) {
           </span>
         </div>
 
-        {status !== "complete" && (
+        {status === "queued" && (
+          <p className="mt-5 text-[13px] text-fg-muted">
+            Check this is the right video, then start the upload. You can pause or cancel it once
+            it's running.
+          </p>
+        )}
+
+        {status !== "complete" && status !== "queued" && (
           <div className="mt-5">
             <div className="flex items-center gap-3">
               <ProgressBar
@@ -119,7 +129,30 @@ export function UploadCard({ uppy, file, savedBytes }: UploadCardProps) {
                 <Button onClick={() => void uppy.retryUpload(file.id)}>Try again</Button>
               </>
             )}
-            {(status === "uploading" || status === "queued" || status === "paused") && (
+            {status === "queued" && (
+              <>
+                {/* Nothing is on S3 yet, so removing needs no confirmation. */}
+                <Button
+                  variant="ghost"
+                  disabled={starting}
+                  onClick={() => uppy.removeFile(file.id)}
+                >
+                  Choose a different video
+                </Button>
+                <Button
+                  loading={starting}
+                  loadingText="Starting…"
+                  onClick={() => {
+                    setStartClicked(true);
+                    // Failures land on the file as `error` and show as the failed state.
+                    uppy.upload().catch(() => setStartClicked(false));
+                  }}
+                >
+                  Start upload
+                </Button>
+              </>
+            )}
+            {(status === "uploading" || status === "paused") && (
               <>
                 <Button variant="ghost" onClick={() => setConfirmingCancel(true)}>
                   Cancel upload
@@ -127,11 +160,7 @@ export function UploadCard({ uppy, file, savedBytes }: UploadCardProps) {
                 {status === "paused" ? (
                   <Button onClick={() => uppy.pauseResume(file.id)}>Resume</Button>
                 ) : (
-                  <Button
-                    variant="secondary"
-                    disabled={status === "queued"}
-                    onClick={() => uppy.pauseResume(file.id)}
-                  >
+                  <Button variant="secondary" onClick={() => uppy.pauseResume(file.id)}>
                     Pause
                   </Button>
                 )}
@@ -147,7 +176,7 @@ export function UploadCard({ uppy, file, savedBytes }: UploadCardProps) {
 function describe(status: FileStatus, file: UppyFile<Meta, Body>, shown: number, total: number) {
   switch (status) {
     case "queued":
-      return "Getting ready…";
+      return "Ready to upload";
     case "uploading": {
       const eta = secondsLeft(total, shown, file.progress.uploadStarted);
       const left =

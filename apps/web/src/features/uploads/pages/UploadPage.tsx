@@ -36,8 +36,8 @@ export function UploadPage() {
             Upload a video
           </h1>
           <p className="mt-2 max-w-xl text-[15px] text-fg-muted">
-            Pick a video and it starts uploading right away. You can pause, resume or cancel at any
-            time.
+            Pick a video, check it's the right one, then start the upload. You can pause, resume or
+            cancel at any time.
           </p>
         </div>
 

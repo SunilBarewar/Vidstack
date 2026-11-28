@@ -66,10 +66,10 @@ export function DropZone({ onFiles }: DropZoneProps) {
         </div>
 
         <p className="mt-5 text-lg font-semibold text-fg">
-          {dragging ? "Drop to start uploading" : "Drag and drop a video here"}
+          {dragging ? "Drop to add your video" : "Drag and drop a video here"}
         </p>
         <p className="mt-1.5 text-sm text-fg-muted">
-          Any video format, up to {formatBytes(MAX_VIDEO_BYTES)}. The upload starts right away.
+          Any video format, up to {formatBytes(MAX_VIDEO_BYTES)}. You'll start the upload next.
         </p>
 
         <Button

@@ -32,14 +32,15 @@ export function partBytes(fileSize: number, partNumber: number): number {
 
 /**
  * Creates the upload engine. Uppy only manages the file and the transfer; all UI is ours.
- * One video at a time, and it starts uploading as soon as it's picked.
+ * One video at a time. Picking it only adds it; the upload starts when `uppy.upload()` runs.
  *
  * The video goes straight to S3 in parts, so it can be paused, resumed and retried part by
  * part. Our API starts, signs, completes and cancels the upload.
  */
 export function createUppy() {
   return new Uppy({
-    autoProceed: true,
+    // Let people check the video before sending it. The UI calls `uppy.upload()`.
+    autoProceed: false,
     restrictions: {
       allowedFileTypes: ["video/*"],
       maxFileSize: MAX_VIDEO_BYTES,
