@@ -17,7 +17,15 @@
       {
         "allow": ["dotenv/config"]
       }
-    ]
+    ],
+    "vitest/expect-expect": [
+      "error",
+      {
+        "assertFunctionNames": ["expect", "request.**.expect"]
+      }
+    ],
+    // Express 5 forwards rejected promises from async handlers to the error handler.
+    "oxc/no-async-endpoint-handlers": "off"
   },
   "env": {
     "builtin": true,
