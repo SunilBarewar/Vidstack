@@ -20,6 +20,16 @@ const envSchema = z.object({
   TRUST_PROXY: z.coerce.number().int().min(0).default(0),
   RATE_LIMIT_WINDOW_MS: z.coerce.number().int().positive().default(60_000),
   RATE_LIMIT_MAX: z.coerce.number().int().positive().default(300),
+  /** Secret for signing auth tokens. Generate one with `openssl rand -base64 48`. */
+  JWT_SECRET: z.string().min(32, "JWT_SECRET must be at least 32 characters"),
+  /** How long a login lasts, in seconds. Defaults to 7 days. */
+  AUTH_TOKEN_TTL_SECONDS: z.coerce
+    .number()
+    .int()
+    .positive()
+    .default(7 * 24 * 60 * 60),
+  /** Max login and register attempts per client per window, to slow down password guessing. */
+  AUTH_RATE_LIMIT_MAX: z.coerce.number().int().positive().default(10),
   /** How long to wait for in-flight requests on shutdown before forcing exit. */
   SHUTDOWN_TIMEOUT_MS: z.coerce.number().int().positive().default(10_000),
 });

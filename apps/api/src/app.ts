@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import cookieParser from "cookie-parser";
 import cors from "cors";
 import express, { type Express } from "express";
 import helmet from "helmet";
@@ -7,6 +8,7 @@ import { env } from "@/config/env";
 import type { Logger } from "@/logger";
 import { errorHandler, notFound } from "@/middleware/error-handler";
 import { createRateLimit } from "@/middleware/rate-limit";
+import { authRouter } from "@/routes/auth";
 import { healthRouter, type ReadinessCheck } from "@/routes/health";
 
 export interface AppDependencies {
@@ -57,8 +59,9 @@ export function createApp({ logger, checkReadiness }: AppDependencies): Express 
 
   app.use(createRateLimit(env.RATE_LIMIT_MAX));
   app.use(express.json({ limit: "1mb" }));
+  app.use(cookieParser());
 
-  // Feature routes go here.
+  app.use("/auth", authRouter());
 
   app.use(notFound);
   app.use(errorHandler);
