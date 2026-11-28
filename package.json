@@ -15,7 +15,12 @@
     "test:unit": "vitest run --project unit",
     "test:integration": "vitest run --project integration",
     "test:watch": "vitest --project unit",
-    "test:coverage": "vitest run --coverage"
+    "test:coverage": "vitest run --coverage",
+    "dev:api": "pnpm --filter @vidstack/database build && pnpm --filter @vidstack/api dev",
+    "db:generate": "pnpm --filter @vidstack/database db:generate",
+    "db:migrate": "pnpm --filter @vidstack/database db:migrate",
+    "db:deploy": "pnpm --filter @vidstack/database db:deploy",
+    "db:studio": "pnpm --filter @vidstack/database db:studio"
   },
   "devDependencies": {
     "@types/node": "^24.19.4",
