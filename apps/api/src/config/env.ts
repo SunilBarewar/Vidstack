@@ -30,6 +30,10 @@ const envSchema = z.object({
     .default(7 * 24 * 60 * 60),
   /** Max login and register attempts per client per window, to slow down password guessing. */
   AUTH_RATE_LIMIT_MAX: z.coerce.number().int().positive().default(10),
+  S3_REGION: z.string().min(1),
+  S3_BUCKET: z.string().min(1),
+  AWS_ACCESS_KEY_ID: z.string().min(1),
+  AWS_SECRET_ACCESS_KEY: z.string().min(1),
   /** How long to wait for in-flight requests on shutdown before forcing exit. */
   SHUTDOWN_TIMEOUT_MS: z.coerce.number().int().positive().default(10_000),
 });

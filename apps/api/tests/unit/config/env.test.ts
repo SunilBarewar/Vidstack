@@ -3,10 +3,16 @@ import { parseEnv } from "@/config/env";
 
 const DATABASE_URL = "postgresql://postgres:postgres@localhost:5433/vidstack";
 const JWT_SECRET = "test-secret-that-is-at-least-32-characters-long";
+const S3 = {
+  S3_REGION: "us-east-1",
+  S3_BUCKET: "vidstack-test",
+  AWS_ACCESS_KEY_ID: "test-access-key-id",
+  AWS_SECRET_ACCESS_KEY: "test-secret-access-key",
+};
 
 describe("parseEnv", () => {
   it("applies defaults", () => {
-    const config = parseEnv({ DATABASE_URL, JWT_SECRET });
+    const config = parseEnv({ DATABASE_URL, JWT_SECRET, ...S3 });
     expect(config).toMatchObject({
       NODE_ENV: "development",
       PORT: 3000,
@@ -18,18 +24,25 @@ describe("parseEnv", () => {
   });
 
   it("rejects a short JWT_SECRET", () => {
-    expect(() => parseEnv({ DATABASE_URL, JWT_SECRET: "too-short" })).toThrow(/JWT_SECRET/);
+    expect(() => parseEnv({ DATABASE_URL, ...S3, JWT_SECRET: "too-short" })).toThrow(/JWT_SECRET/);
   });
 
   it("parses numbers and comma-separated origins", () => {
     const config = parseEnv({
       DATABASE_URL,
       JWT_SECRET,
+      ...S3,
       PORT: "8080",
       CORS_ORIGINS: "http://a.test, http://b.test,",
     });
     expect(config.PORT).toBe(8080);
     expect(config.CORS_ORIGINS).toEqual(["http://a.test", "http://b.test"]);
+  });
+
+  it("requires the S3 settings and AWS keys", () => {
+    expect(() => parseEnv({ DATABASE_URL, JWT_SECRET })).toThrow(
+      /S3_REGION[\s\S]*S3_BUCKET[\s\S]*AWS_ACCESS_KEY_ID[\s\S]*AWS_SECRET_ACCESS_KEY/,
+    );
   });
 
   it("reports every invalid variable at once", () => {

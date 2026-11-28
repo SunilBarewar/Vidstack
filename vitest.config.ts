@@ -2,7 +2,13 @@ import { defineConfig } from "vitest/config";
 
 // The API validates its environment when `@/config/env` is first imported, so every
 // test run needs these. The secret is for tests only.
-const testEnv = { JWT_SECRET: "test-secret-that-is-at-least-32-characters-long" };
+const testEnv = {
+  JWT_SECRET: "test-secret-that-is-at-least-32-characters-long",
+  S3_REGION: "us-east-1",
+  S3_BUCKET: "vidstack-test",
+  AWS_ACCESS_KEY_ID: "test-access-key-id",
+  AWS_SECRET_ACCESS_KEY: "test-secret-access-key",
+};
 
 export default defineConfig({
   // Resolve each file's tsconfig `paths` (the API's `@/` alias).
