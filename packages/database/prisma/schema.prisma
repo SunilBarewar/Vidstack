@@ -29,19 +29,23 @@ enum VideoStatus {
 }
 
 model Video {
-  id         String      @id @default(uuid())
-  accountId  String      @map("account_id")
-  account    Account     @relation(fields: [accountId], references: [id], onDelete: Cascade)
-  title      String
-  filename   String
-  mimeType   String      @map("mime_type")
-  sizeBytes  BigInt      @map("size_bytes")
-  s3Key      String      @unique @map("s3_key")
-  uploadId   String      @unique @map("upload_id")
-  status     VideoStatus @default(UPLOADING)
-  uploadedAt DateTime?   @map("uploaded_at")
-  createdAt  DateTime    @default(now()) @map("created_at")
-  updatedAt  DateTime    @updatedAt @map("updated_at")
+  id               String      @id @default(uuid())
+  accountId        String      @map("account_id")
+  account          Account     @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  title            String
+  filename         String
+  mimeType         String      @map("mime_type")
+  sizeBytes        BigInt      @map("size_bytes")
+  // When the file on the user's disk was last changed. With the name and size, it lets the
+  // browser recognise the same file again and continue an unfinished upload. Null for uploads
+  // started before this column existed.
+  fileLastModified DateTime?   @map("file_last_modified")
+  s3Key            String      @unique @map("s3_key")
+  uploadId         String      @unique @map("upload_id")
+  status           VideoStatus @default(UPLOADING)
+  uploadedAt       DateTime?   @map("uploaded_at")
+  createdAt        DateTime    @default(now()) @map("created_at")
+  updatedAt        DateTime    @updatedAt @map("updated_at")
 
   @@index([accountId, createdAt])
   @@map("videos")
