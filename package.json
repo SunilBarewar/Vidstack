@@ -6,17 +6,24 @@
     "build": "pnpm -r run build",
     "dev": "pnpm -r --parallel run dev",
     "lint": "oxlint",
-    "test": "pnpm -r run test",
+    "test": "vitest run",
     "typecheck": "pnpm -r run typecheck",
     "clean": "pnpm -r run clean",
     "lint:fix": "oxlint --fix",
     "format": "oxfmt",
-    "format:check": "oxfmt --check"
+    "format:check": "oxfmt --check",
+    "test:unit": "vitest run --project unit",
+    "test:integration": "vitest run --project integration",
+    "test:watch": "vitest --project unit",
+    "test:coverage": "vitest run --coverage"
   },
   "devDependencies": {
+    "@types/node": "^24.19.4",
+    "@vitest/coverage-v8": "5.1.2",
     "oxfmt": "0.80.0",
     "oxlint": "1.95.0",
-    "typescript": "^7.0.2"
+    "typescript": "^7.0.2",
+    "vitest": "5.1.2"
   },
   "engines": {
     "node": ">=24"
