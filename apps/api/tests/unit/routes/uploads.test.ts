@@ -75,3 +75,9 @@ describe("GET /api/uploads/:uploadId/parts/:partNumber validation", () => {
     expect(res.body.error.details.fieldErrors.partNumber).toBeDefined();
   });
 });
+
+describe("GET /api/uploads/:uploadId/parts", () => {
+  it("returns 401 without a session", async () => {
+    await request(buildApp()).get("/api/uploads/upload-1/parts").expect(401);
+  });
+});

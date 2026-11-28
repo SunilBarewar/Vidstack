@@ -3,6 +3,8 @@ import path from "node:path";
 import {
   AbortMultipartUploadCommand,
   CreateMultipartUploadCommand,
+  NoSuchUpload,
+  paginateListParts,
   UploadPartCommand,
 } from "@aws-sdk/client-s3";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
@@ -19,9 +21,12 @@ import { parse } from "@/utils/validation";
 /** How long a presigned part URL works. Uppy signs each part just before uploading it. */
 const PART_URL_TTL_SECONDS = 15 * 60;
 
-/** S3 numbers parts from 1 to 10,000. */
-const partParamsSchema = z.object({
+const uploadParamsSchema = z.object({
   uploadId: z.string().min(1),
+});
+
+/** S3 numbers parts from 1 to 10,000. */
+const partParamsSchema = uploadParamsSchema.extend({
   partNumber: z.coerce.number().int().min(1).max(10_000),
 });
 
@@ -132,6 +137,37 @@ export function uploadsRouter(): Router {
         });
       throw error;
     }
+  });
+
+  // Lists the parts S3 already has, so a resumed upload only sends the missing ones.
+  router.get("/:uploadId/parts", async (req, res) => {
+    const { uploadId } = parse(uploadParamsSchema, req.params);
+    const video = await findActiveUpload(req.accountId!, uploadId);
+
+    // S3 returns at most 1,000 parts per page, and an upload can have 10,000.
+    const parts: { PartNumber: number; ETag: string; Size: number }[] = [];
+    try {
+      const pages = paginateListParts(
+        { client: s3 },
+        { Bucket: env.S3_BUCKET, Key: video.s3Key, UploadId: uploadId },
+      );
+      for await (const page of pages) {
+        for (const part of page.Parts ?? []) {
+          if (part.PartNumber && part.ETag && part.Size !== undefined) {
+            parts.push({ PartNumber: part.PartNumber, ETag: part.ETag, Size: part.Size });
+          }
+        }
+      }
+    } catch (error) {
+      // The upload was aborted on S3's side, for example by a bucket lifecycle rule.
+      if (error instanceof NoSuchUpload) {
+        throw new HttpError(404, "Upload not found", "upload_not_found");
+      }
+      throw error;
+    }
+
+    // Field names match S3's, which is what Uppy's `listParts` expects.
+    sendSuccess(res, { message: "Uploaded parts", data: { parts } });
   });
 
   // Returns a presigned URL the browser PUTs one part to.

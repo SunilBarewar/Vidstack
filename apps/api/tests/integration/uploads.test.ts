@@ -1,5 +1,10 @@
 import { randomUUID } from "node:crypto";
-import { AbortMultipartUploadCommand, CreateMultipartUploadCommand } from "@aws-sdk/client-s3";
+import {
+  AbortMultipartUploadCommand,
+  CreateMultipartUploadCommand,
+  ListPartsCommand,
+  NoSuchUpload,
+} from "@aws-sdk/client-s3";
 import { db, disconnectDatabase, type Prisma } from "@vidstack/database";
 import { pino } from "pino";
 import request from "supertest";
@@ -168,5 +173,70 @@ describe("GET /api/uploads/:uploadId/parts/:partNumber (Postgres)", () => {
       .set("cookie", await sessionCookie(account.id))
       .expect(409);
     expect(res.body.error.code).toBe("upload_not_active");
+  });
+});
+
+describe("GET /api/uploads/:uploadId/parts (Postgres)", () => {
+  it("returns every uploaded part across pages", async () => {
+    const account = await createAccount();
+    const video = await createVideo(account.id);
+    // Two pages: parts 1-2, then part 3.
+    const send = vi.spyOn(s3, "send").mockImplementation((async (command: unknown) => {
+      if (!(command instanceof ListPartsCommand)) throw new Error("unexpected command");
+      return command.input.PartNumberMarker
+        ? { IsTruncated: false, Parts: [{ PartNumber: 3, ETag: '"c"', Size: 10 }] }
+        : {
+            IsTruncated: true,
+            NextPartNumberMarker: "2",
+            Parts: [
+              { PartNumber: 1, ETag: '"a"', Size: 5_242_880, LastModified: new Date() },
+              { PartNumber: 2, ETag: '"b"', Size: 5_242_880 },
+            ],
+          };
+    }) as typeof s3.send);
+
+    const res = await request(app)
+      .get(`/api/uploads/${video.uploadId}/parts`)
+      .set("cookie", await sessionCookie(account.id))
+      .expect(200);
+
+    expect(res.body.data.parts).toEqual([
+      { PartNumber: 1, ETag: '"a"', Size: 5_242_880 },
+      { PartNumber: 2, ETag: '"b"', Size: 5_242_880 },
+      { PartNumber: 3, ETag: '"c"', Size: 10 },
+    ]);
+    expect(send).toHaveBeenCalledTimes(2);
+    expect(send.mock.calls[0]?.[0].input).toMatchObject({
+      Bucket: "vidstack-test",
+      Key: video.s3Key,
+      UploadId: video.uploadId,
+    });
+  });
+
+  it("returns 404 when S3 no longer has the upload", async () => {
+    const account = await createAccount();
+    const video = await createVideo(account.id);
+    vi.spyOn(s3, "send").mockRejectedValue(
+      new NoSuchUpload({ message: "The specified upload does not exist", $metadata: {} }),
+    );
+
+    const res = await request(app)
+      .get(`/api/uploads/${video.uploadId}/parts`)
+      .set("cookie", await sessionCookie(account.id))
+      .expect(404);
+    expect(res.body.error.code).toBe("upload_not_found");
+  });
+
+  it("returns 404 for another account's upload without calling S3", async () => {
+    const owner = await createAccount("owner");
+    const other = await createAccount("other");
+    const video = await createVideo(owner.id);
+    const send = vi.spyOn(s3, "send");
+
+    await request(app)
+      .get(`/api/uploads/${video.uploadId}/parts`)
+      .set("cookie", await sessionCookie(other.id))
+      .expect(404);
+    expect(send).not.toHaveBeenCalled();
   });
 });
