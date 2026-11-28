@@ -1,6 +1,16 @@
 {
   "$schema": "./node_modules/oxlint/configuration_schema.json",
-  "plugins": ["typescript", "unicorn", "oxc", "import", "node", "promise", "vitest"],
+  "plugins": [
+    "typescript",
+    "unicorn",
+    "oxc",
+    "import",
+    "node",
+    "promise",
+    "vitest",
+    "react",
+    "jsx-a11y"
+  ],
   "categories": {
     "correctness": "error",
     "suspicious": "warn",
@@ -11,11 +21,15 @@
     "typescript/no-explicit-any": "warn",
     "import/no-cycle": "error",
     "eqeqeq": "error",
+    "react/rules-of-hooks": "error",
+    "react/only-export-components": ["warn", { "allowConstantExport": true }],
+    // Not needed with the automatic JSX runtime (React 17+).
+    "react/react-in-jsx-scope": "off",
     "no-console": "off",
     "import/no-unassigned-import": [
       "warn",
       {
-        "allow": ["dotenv/config"]
+        "allow": ["dotenv/config", "**/*.css"]
       }
     ],
     "vitest/expect-expect": [
@@ -32,5 +46,11 @@
     "node": true,
     "es2024": true
   },
+  "overrides": [
+    {
+      "files": ["apps/web/**"],
+      "env": { "browser": true, "node": false }
+    }
+  ],
   "ignorePatterns": ["**/dist/**", "**/src/generated/**", "**/node_modules/**"]
 }
