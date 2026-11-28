@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { db, disconnectDatabase } from "../../src/client.js";
+import { connectDatabase, db, disconnectDatabase } from "../../src/client.js";
 
 describe("db", () => {
   afterEach(async () => {
@@ -14,5 +14,12 @@ describe("db", () => {
   it("throws a clear error on first use when DATABASE_URL is missing", () => {
     vi.stubEnv("DATABASE_URL", "");
     expect(() => db.$queryRaw).toThrow(/DATABASE_URL is not set/);
+  });
+
+  it("connectDatabase rejects when the database is unreachable", async () => {
+    // Port 1 refuses connections immediately, so no database is needed.
+    await expect(
+      connectDatabase({ url: "postgresql://nobody@localhost:1/none" }),
+    ).rejects.toMatchObject({ code: "ECONNREFUSED" });
   });
 });

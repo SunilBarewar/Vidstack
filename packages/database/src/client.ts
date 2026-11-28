@@ -29,7 +29,8 @@ function getClient(url?: string): PrismaClient {
   }
 
   const client = new PrismaClient({
-    adapter: new PrismaPg({ connectionString }),
+    // Without a timeout, pg waits forever for an unreachable host.
+    adapter: new PrismaPg({ connectionString, connectionTimeoutMillis: 10_000 }),
   });
   globalForDatabase.vidstackDatabase = client;
   return client;
@@ -62,7 +63,8 @@ export const db: Database = new Proxy({} as Database, {
  */
 export async function connectDatabase(options: ConnectDatabaseOptions = {}): Promise<Database> {
   const client = getClient(options.url);
-  await client.$connect();
+  // With driver adapters, $connect() doesn't open a connection, so run a query to prove one works.
+  await client.$queryRaw`select 1`;
   return db;
 }
 
