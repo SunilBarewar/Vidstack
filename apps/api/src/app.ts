@@ -4,24 +4,23 @@ import express, { type Express } from "express";
 import { rateLimit } from "express-rate-limit";
 import helmet from "helmet";
 import { pinoHttp } from "pino-http";
-import type { Config } from "@/config";
+import { env } from "@/config/env";
 import type { Logger } from "@/logger";
 import { errorHandler, notFound } from "@/middleware/error-handler";
 import { healthRouter, type ReadinessCheck } from "@/routes/health";
 
 export interface AppDependencies {
-  config: Pick<Config, "CORS_ORIGINS" | "TRUST_PROXY" | "RATE_LIMIT_WINDOW_MS" | "RATE_LIMIT_MAX">;
   logger: Logger;
   checkReadiness: ReadinessCheck;
 }
 
 const REQUEST_ID_HEADER = "x-request-id";
 
-export function createApp({ config, logger, checkReadiness }: AppDependencies): Express {
+export function createApp({ logger, checkReadiness }: AppDependencies): Express {
   const app = express();
 
   app.disable("x-powered-by");
-  app.set("trust proxy", config.TRUST_PROXY);
+  app.set("trust proxy", env.TRUST_PROXY);
 
   app.use(
     pinoHttp({
@@ -51,15 +50,15 @@ export function createApp({ config, logger, checkReadiness }: AppDependencies): 
   );
 
   app.use(helmet());
-  app.use(cors({ origin: config.CORS_ORIGINS, credentials: true }));
+  app.use(cors({ origin: env.CORS_ORIGINS, credentials: true }));
 
   // Health checks sit before the rate limiter so probes are never throttled.
   app.use("/health", healthRouter(checkReadiness));
 
   app.use(
     rateLimit({
-      windowMs: config.RATE_LIMIT_WINDOW_MS,
-      limit: config.RATE_LIMIT_MAX,
+      windowMs: env.RATE_LIMIT_WINDOW_MS,
+      limit: env.RATE_LIMIT_MAX,
       standardHeaders: "draft-8",
       legacyHeaders: false,
     }),

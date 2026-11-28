@@ -1,11 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { loadConfig } from "@/config";
+import { parseEnv } from "@/config/env";
 
 const DATABASE_URL = "postgresql://postgres:postgres@localhost:5433/vidstack";
 
-describe("loadConfig", () => {
+describe("parseEnv", () => {
   it("applies defaults", () => {
-    const config = loadConfig({ DATABASE_URL });
+    const config = parseEnv({ DATABASE_URL });
     expect(config).toMatchObject({
       NODE_ENV: "development",
       PORT: 3000,
@@ -15,7 +15,7 @@ describe("loadConfig", () => {
   });
 
   it("parses numbers and comma-separated origins", () => {
-    const config = loadConfig({
+    const config = parseEnv({
       DATABASE_URL,
       PORT: "8080",
       CORS_ORIGINS: "http://a.test, http://b.test,",
@@ -25,7 +25,7 @@ describe("loadConfig", () => {
   });
 
   it("reports every invalid variable at once", () => {
-    expect(() => loadConfig({ PORT: "not-a-port", NODE_ENV: "staging" })).toThrow(
+    expect(() => parseEnv({ PORT: "not-a-port", NODE_ENV: "staging" })).toThrow(
       /DATABASE_URL[\s\S]*PORT|PORT[\s\S]*DATABASE_URL/,
     );
   });

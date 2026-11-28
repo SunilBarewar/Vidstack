@@ -11,12 +11,6 @@ describe("GET /health/ready (Postgres)", () => {
 
   it("is ready when the database is reachable", async () => {
     const app = createApp({
-      config: {
-        CORS_ORIGINS: [],
-        TRUST_PROXY: 0,
-        RATE_LIMIT_WINDOW_MS: 60_000,
-        RATE_LIMIT_MAX: 100,
-      },
       logger: pino({ level: "silent" }),
       checkReadiness: async () => {
         await db.$queryRaw`select 1`;

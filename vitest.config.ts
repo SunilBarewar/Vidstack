@@ -11,6 +11,8 @@ export default defineConfig({
         test: {
           name: "unit",
           include: ["{apps,packages}/*/tests/unit/**/*.test.ts"],
+          // The API validates its env on import. Unit tests never connect, but it still requires a valid URL.
+          env: { DATABASE_URL: "postgresql://unused:unused@localhost:1/unused" },
         },
       },
       {

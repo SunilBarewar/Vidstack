@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-const configSchema = z.object({
+const envSchema = z.object({
   NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
   HOST: z.string().default("0.0.0.0"),
   PORT: z.coerce.number().int().min(1).max(65_535).default(3000),
@@ -24,13 +24,22 @@ const configSchema = z.object({
   SHUTDOWN_TIMEOUT_MS: z.coerce.number().int().positive().default(10_000),
 });
 
-export type Config = z.infer<typeof configSchema>;
+export type Env = z.infer<typeof envSchema>;
 
-/** Parses and validates the environment. Throws one error listing every problem. */
-export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
-  const result = configSchema.safeParse(env);
+/** Parses and validates an environment. Throws one error listing every problem. */
+export function parseEnv(source: NodeJS.ProcessEnv): Env {
+  const result = envSchema.safeParse(source);
   if (!result.success) {
     throw new Error(`Invalid environment configuration:\n${z.prettifyError(result.error)}`);
   }
   return result.data;
 }
+
+/**
+ * The validated environment, parsed once when this module is first imported.
+ * Import it wherever a setting is needed instead of passing config around:
+ *
+ *   import { env } from "@/config/env";
+ *   env.PORT;
+ */
+export const env: Env = parseEnv(process.env);

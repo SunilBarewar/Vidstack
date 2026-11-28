@@ -1,19 +1,10 @@
 import type { Server } from "node:http";
 import { connectDatabase, db, disconnectDatabase } from "@vidstack/database";
 import { createApp } from "@/app";
-import { loadConfig } from "@/config";
+import { env } from "@/config/env";
 import { createLogger } from "@/logger";
 
-const config = (() => {
-  try {
-    return loadConfig();
-  } catch (error) {
-    // No logger yet: the log level itself comes from the config.
-    console.error(error instanceof Error ? error.message : error);
-    process.exit(1);
-  }
-})();
-const logger = createLogger(config);
+const logger = createLogger();
 
 process.on("unhandledRejection", (reason) => {
   logger.fatal({ err: reason }, "unhandled promise rejection");
@@ -34,15 +25,14 @@ async function start(): Promise<void> {
   await connectDatabase();
 
   const app = createApp({
-    config,
     logger,
     checkReadiness: async () => {
       await db.$queryRaw`select 1`;
     },
   });
 
-  server = app.listen(config.PORT, config.HOST, () => {
-    logger.info({ host: config.HOST, port: config.PORT, env: config.NODE_ENV }, "api listening");
+  server = app.listen(env.PORT, env.HOST, () => {
+    logger.info({ host: env.HOST, port: env.PORT, env: env.NODE_ENV }, "api listening");
   });
 
   // Keep idle connections open longer than typical load balancer idle timeouts (60s),
@@ -59,7 +49,7 @@ async function shutdown(exitCode: number): Promise<void> {
   const forceExit = setTimeout(() => {
     logger.error("shutdown timed out, forcing exit");
     process.exit(1);
-  }, config.SHUTDOWN_TIMEOUT_MS);
+  }, env.SHUTDOWN_TIMEOUT_MS);
   forceExit.unref();
 
   try {

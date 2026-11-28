@@ -6,15 +6,10 @@ import { describe, expect, it } from "vitest";
 import { createApp, type AppDependencies } from "@/app";
 import { HttpError } from "@/errors";
 import { errorHandler } from "@/middleware/error-handler";
+import { setEnv } from "../helpers/env";
 
 function buildApp(overrides: Partial<AppDependencies> = {}) {
   return createApp({
-    config: {
-      CORS_ORIGINS: ["http://allowed.test"],
-      TRUST_PROXY: 0,
-      RATE_LIMIT_WINDOW_MS: 60_000,
-      RATE_LIMIT_MAX: 100,
-    },
     logger: pino({ level: "silent" }),
     checkReadiness: async () => {},
     ...overrides,
@@ -40,9 +35,8 @@ describe("health", () => {
   });
 
   it("is not rate limited", async () => {
-    const app = buildApp({
-      config: { CORS_ORIGINS: [], TRUST_PROXY: 0, RATE_LIMIT_WINDOW_MS: 60_000, RATE_LIMIT_MAX: 1 },
-    });
+    setEnv({ RATE_LIMIT_MAX: 1 });
+    const app = buildApp();
     await request(app).get("/health/live").expect(200);
     await request(app).get("/health/live").expect(200);
   });
@@ -114,6 +108,7 @@ describe("security", () => {
   });
 
   it("allows configured CORS origins only", async () => {
+    setEnv({ CORS_ORIGINS: ["http://allowed.test"] });
     const app = buildApp();
     const allowed = await request(app).get("/health/live").set("origin", "http://allowed.test");
     expect(allowed.headers["access-control-allow-origin"]).toBe("http://allowed.test");
@@ -122,9 +117,8 @@ describe("security", () => {
   });
 
   it("rate limits API routes", async () => {
-    const app = buildApp({
-      config: { CORS_ORIGINS: [], TRUST_PROXY: 0, RATE_LIMIT_WINDOW_MS: 60_000, RATE_LIMIT_MAX: 1 },
-    });
+    setEnv({ RATE_LIMIT_MAX: 1 });
+    const app = buildApp();
     await request(app).get("/anything").expect(404);
     await request(app).get("/anything").expect(429);
   });
