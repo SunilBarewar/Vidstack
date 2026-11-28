@@ -215,6 +215,32 @@ describe("GET /api/uploads/:uploadId/parts (Postgres)", () => {
     });
   });
 
+  it("stops after the last page even though S3 still sends a next marker", async () => {
+    const account = await createAccount();
+    const video = await createVideo(account.id);
+    // Real S3 sets NextPartNumberMarker on every page, including the last one. Answer the
+    // same page for any marker, so following the marker alone would never stop.
+    const send = vi.spyOn(s3, "send").mockImplementation((async (command: unknown) => {
+      if (!(command instanceof ListPartsCommand)) throw new Error("unexpected command");
+      return {
+        IsTruncated: false,
+        NextPartNumberMarker: "2",
+        Parts: [
+          { PartNumber: 1, ETag: '"a"', Size: 5_242_880 },
+          { PartNumber: 2, ETag: '"b"', Size: 1_000 },
+        ],
+      };
+    }) as typeof s3.send);
+
+    const res = await request(app)
+      .get(`/api/uploads/${video.uploadId}/parts`)
+      .set("cookie", await sessionCookie(account.id))
+      .expect(200);
+
+    expect(res.body.data.parts).toHaveLength(2);
+    expect(send).toHaveBeenCalledTimes(1);
+  });
+
   it("returns 404 when S3 no longer has the upload", async () => {
     const account = await createAccount();
     const video = await createVideo(account.id);

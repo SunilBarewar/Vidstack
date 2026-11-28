@@ -4,8 +4,8 @@ import {
   AbortMultipartUploadCommand,
   CompleteMultipartUploadCommand,
   CreateMultipartUploadCommand,
+  ListPartsCommand,
   NoSuchUpload,
-  paginateListParts,
   S3ServiceException,
   UploadPartCommand,
 } from "@aws-sdk/client-s3";
@@ -166,18 +166,36 @@ export function uploadsRouter(): Router {
     const video = await findActiveUpload(req.accountId!, uploadId);
 
     // S3 returns at most 1,000 parts per page, and an upload can have 10,000.
+    //
+    // Paged by hand on purpose: the SDK's `paginateListParts` keeps going while
+    // `NextPartNumberMarker` is set and ignores `IsTruncated`. S3 sets that marker even on the
+    // last page, so the paginator can request pages forever and this route never answers.
     const parts: { PartNumber: number; ETag: string; Size: number }[] = [];
     try {
-      const pages = paginateListParts(
-        { client: s3 },
-        { Bucket: env.S3_BUCKET, Key: video.s3Key, UploadId: uploadId },
-      );
-      for await (const page of pages) {
+      let marker: string | undefined;
+      for (;;) {
+        const page = await s3.send(
+          new ListPartsCommand({
+            Bucket: env.S3_BUCKET,
+            Key: video.s3Key,
+            UploadId: uploadId,
+            PartNumberMarker: marker,
+          }),
+        );
         for (const part of page.Parts ?? []) {
           if (part.PartNumber && part.ETag && part.Size !== undefined) {
             parts.push({ PartNumber: part.PartNumber, ETag: part.ETag, Size: part.Size });
           }
         }
+        // Stop unless S3 says there's more and gave a new place to continue from.
+        if (
+          !page.IsTruncated ||
+          !page.NextPartNumberMarker ||
+          page.NextPartNumberMarker === marker
+        ) {
+          break;
+        }
+        marker = page.NextPartNumberMarker;
       }
     } catch (error) {
       // The upload was aborted on S3's side, for example by a bucket lifecycle rule.
