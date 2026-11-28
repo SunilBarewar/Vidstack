@@ -81,3 +81,35 @@ describe("GET /api/uploads/:uploadId/parts", () => {
     await request(buildApp()).get("/api/uploads/upload-1/parts").expect(401);
   });
 });
+
+describe("POST /api/uploads/:uploadId/complete validation", () => {
+  it("returns 401 without a session", async () => {
+    await request(buildApp()).post("/api/uploads/upload-1/complete").send({}).expect(401);
+  });
+
+  it.each([
+    ["no parts", []],
+    ["a part number of 0", [{ PartNumber: 0, ETag: '"a"' }]],
+    ["an empty ETag", [{ PartNumber: 1, ETag: "" }]],
+    [
+      "a repeated part number",
+      [
+        { PartNumber: 1, ETag: '"a"' },
+        { PartNumber: 1, ETag: '"b"' },
+      ],
+    ],
+  ])("rejects %s", async (_case, parts) => {
+    const res = await request(buildApp())
+      .post("/api/uploads/upload-1/complete")
+      .set("cookie", await sessionCookie())
+      .send({ parts })
+      .expect(400);
+    expect(res.body.error.code).toBe("validation_error");
+  });
+});
+
+describe("DELETE /api/uploads/:uploadId", () => {
+  it("returns 401 without a session", async () => {
+    await request(buildApp()).delete("/api/uploads/upload-1").expect(401);
+  });
+});

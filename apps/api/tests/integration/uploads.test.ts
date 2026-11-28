@@ -1,9 +1,11 @@
 import { randomUUID } from "node:crypto";
 import {
   AbortMultipartUploadCommand,
+  CompleteMultipartUploadCommand,
   CreateMultipartUploadCommand,
   ListPartsCommand,
   NoSuchUpload,
+  S3ServiceException,
 } from "@aws-sdk/client-s3";
 import { db, disconnectDatabase, type Prisma } from "@vidstack/database";
 import { pino } from "pino";
@@ -238,5 +240,149 @@ describe("GET /api/uploads/:uploadId/parts (Postgres)", () => {
       .set("cookie", await sessionCookie(other.id))
       .expect(404);
     expect(send).not.toHaveBeenCalled();
+  });
+});
+
+const noSuchUpload = () =>
+  new NoSuchUpload({ message: "The specified upload does not exist", $metadata: {} });
+
+describe("POST /api/uploads/:uploadId/complete (Postgres)", () => {
+  it("completes the upload with the parts in order and marks the video uploaded", async () => {
+    const account = await createAccount();
+    const video = await createVideo(account.id);
+    const location = `https://vidstack-test.s3.amazonaws.com/${video.s3Key}`;
+    const send = vi
+      .spyOn(s3, "send")
+      .mockImplementation((async () => ({ Location: location })) as typeof s3.send);
+
+    const res = await request(app)
+      .post(`/api/uploads/${video.uploadId}/complete`)
+      .set("cookie", await sessionCookie(account.id))
+      .send({
+        parts: [
+          { PartNumber: 2, ETag: '"b"' },
+          { PartNumber: 1, ETag: '"a"' },
+        ],
+      })
+      .expect(200);
+
+    expect(res.body.data.location).toBe(location);
+    expect(res.body.data.video).toMatchObject({ id: video.id, status: "UPLOADED" });
+    expect(res.body.data.video.uploadedAt).toBeTruthy();
+
+    const command = send.mock.calls[0]?.[0];
+    expect(command).toBeInstanceOf(CompleteMultipartUploadCommand);
+    expect(command?.input).toEqual({
+      Bucket: "vidstack-test",
+      Key: video.s3Key,
+      UploadId: video.uploadId,
+      MultipartUpload: {
+        Parts: [
+          { PartNumber: 1, ETag: '"a"' },
+          { PartNumber: 2, ETag: '"b"' },
+        ],
+      },
+    });
+
+    const stored = await db.video.findUniqueOrThrow({ where: { id: video.id } });
+    expect(stored.status).toBe("UPLOADED");
+    expect(stored.uploadedAt).toBeInstanceOf(Date);
+  });
+
+  it("returns 400 when S3 rejects the parts and keeps the upload in progress", async () => {
+    const account = await createAccount();
+    const video = await createVideo(account.id);
+    vi.spyOn(s3, "send").mockRejectedValue(
+      new S3ServiceException({
+        name: "InvalidPart",
+        $fault: "client",
+        $metadata: {},
+        message: "One or more of the specified parts could not be found",
+      }),
+    );
+
+    const res = await request(app)
+      .post(`/api/uploads/${video.uploadId}/complete`)
+      .set("cookie", await sessionCookie(account.id))
+      .send({ parts: [{ PartNumber: 1, ETag: '"wrong"' }] })
+      .expect(400);
+    expect(res.body.error.code).toBe("invalid_parts");
+
+    const stored = await db.video.findUniqueOrThrow({ where: { id: video.id } });
+    expect(stored.status).toBe("UPLOADING");
+  });
+
+  it("returns 404 when S3 no longer has the upload", async () => {
+    const account = await createAccount();
+    const video = await createVideo(account.id);
+    vi.spyOn(s3, "send").mockRejectedValue(noSuchUpload());
+
+    await request(app)
+      .post(`/api/uploads/${video.uploadId}/complete`)
+      .set("cookie", await sessionCookie(account.id))
+      .send({ parts: [{ PartNumber: 1, ETag: '"a"' }] })
+      .expect(404);
+  });
+});
+
+describe("DELETE /api/uploads/:uploadId (Postgres)", () => {
+  it("aborts the upload on S3 and marks the video aborted", async () => {
+    const account = await createAccount();
+    const video = await createVideo(account.id);
+    const send = vi.spyOn(s3, "send").mockImplementation((async () => ({})) as typeof s3.send);
+
+    const res = await request(app)
+      .delete(`/api/uploads/${video.uploadId}`)
+      .set("cookie", await sessionCookie(account.id))
+      .expect(200);
+    expect(res.body.data.video).toMatchObject({ id: video.id, status: "ABORTED" });
+
+    const command = send.mock.calls[0]?.[0];
+    expect(command).toBeInstanceOf(AbortMultipartUploadCommand);
+    expect(command?.input).toEqual({
+      Bucket: "vidstack-test",
+      Key: video.s3Key,
+      UploadId: video.uploadId,
+    });
+    const stored = await db.video.findUniqueOrThrow({ where: { id: video.id } });
+    expect(stored.status).toBe("ABORTED");
+  });
+
+  it("still marks the video aborted when S3 no longer has the upload", async () => {
+    const account = await createAccount();
+    const video = await createVideo(account.id);
+    vi.spyOn(s3, "send").mockRejectedValue(noSuchUpload());
+
+    await request(app)
+      .delete(`/api/uploads/${video.uploadId}`)
+      .set("cookie", await sessionCookie(account.id))
+      .expect(200);
+    const stored = await db.video.findUniqueOrThrow({ where: { id: video.id } });
+    expect(stored.status).toBe("ABORTED");
+  });
+
+  it("returns 404 for another account's upload without calling S3", async () => {
+    const owner = await createAccount("owner");
+    const other = await createAccount("other");
+    const video = await createVideo(owner.id);
+    const send = vi.spyOn(s3, "send");
+
+    await request(app)
+      .delete(`/api/uploads/${video.uploadId}`)
+      .set("cookie", await sessionCookie(other.id))
+      .expect(404);
+    expect(send).not.toHaveBeenCalled();
+    const stored = await db.video.findUniqueOrThrow({ where: { id: video.id } });
+    expect(stored.status).toBe("UPLOADING");
+  });
+
+  it("returns 409 for an upload that is already finished", async () => {
+    const account = await createAccount();
+    const video = await createVideo(account.id, { status: "UPLOADED", uploadedAt: new Date() });
+
+    await request(app)
+      .delete(`/api/uploads/${video.uploadId}`)
+      .set("cookie", await sessionCookie(account.id))
+      .expect(409);
   });
 });

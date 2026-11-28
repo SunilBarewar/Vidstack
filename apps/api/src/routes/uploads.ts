@@ -2,9 +2,11 @@ import { randomUUID } from "node:crypto";
 import path from "node:path";
 import {
   AbortMultipartUploadCommand,
+  CompleteMultipartUploadCommand,
   CreateMultipartUploadCommand,
   NoSuchUpload,
   paginateListParts,
+  S3ServiceException,
   UploadPartCommand,
 } from "@aws-sdk/client-s3";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
@@ -29,6 +31,25 @@ const uploadParamsSchema = z.object({
 const partParamsSchema = uploadParamsSchema.extend({
   partNumber: z.coerce.number().int().min(1).max(10_000),
 });
+
+const completeUploadSchema = z.object({
+  parts: z
+    .array(
+      z.object({
+        PartNumber: z.number().int().min(1).max(10_000),
+        ETag: z.string().min(1).max(128),
+      }),
+    )
+    .min(1, "At least one part is required")
+    .max(10_000)
+    .refine(
+      (parts) => new Set(parts.map((part) => part.PartNumber)).size === parts.length,
+      "Each part number can only appear once",
+    ),
+});
+
+/** S3 errors that mean the client sent a wrong or incomplete list of parts. */
+const INVALID_PARTS_ERRORS = new Set(["InvalidPart", "InvalidPartOrder", "EntityTooSmall"]);
 
 /**
  * Finds the in-progress upload with this id that belongs to the account. Another account's
@@ -189,6 +210,70 @@ export function uploadsRouter(): Router {
       message: "Part URL signed",
       data: { url, expiresIn: PART_URL_TTL_SECONDS },
     });
+  });
+
+  // Joins the uploaded parts into the final object and marks the video as uploaded.
+  router.post("/:uploadId/complete", async (req, res) => {
+    const { uploadId } = parse(uploadParamsSchema, req.params);
+    const { parts } = parse(completeUploadSchema, req.body);
+    const video = await findActiveUpload(req.accountId!, uploadId);
+
+    let location: string | undefined;
+    try {
+      const result = await s3.send(
+        new CompleteMultipartUploadCommand({
+          Bucket: env.S3_BUCKET,
+          Key: video.s3Key,
+          UploadId: uploadId,
+          // S3 requires the parts in ascending order.
+          MultipartUpload: { Parts: parts.toSorted((a, b) => a.PartNumber - b.PartNumber) },
+        }),
+      );
+      location = result.Location;
+    } catch (error) {
+      if (error instanceof NoSuchUpload) {
+        throw new HttpError(404, "Upload not found", "upload_not_found");
+      }
+      if (error instanceof S3ServiceException && INVALID_PARTS_ERRORS.has(error.name)) {
+        throw new HttpError(400, error.message, "invalid_parts");
+      }
+      throw error;
+    }
+
+    const updated = await db.video.update({
+      where: { id: video.id },
+      data: { status: "UPLOADED", uploadedAt: new Date() },
+    });
+    sendSuccess(res, {
+      message: "Upload completed",
+      data: { location, video: toPublicVideo(updated) },
+    });
+  });
+
+  // Cancels the upload. S3 deletes the parts uploaded so far.
+  router.delete("/:uploadId", async (req, res) => {
+    const { uploadId } = parse(uploadParamsSchema, req.params);
+    const video = await findActiveUpload(req.accountId!, uploadId);
+
+    try {
+      await s3.send(
+        new AbortMultipartUploadCommand({
+          Bucket: env.S3_BUCKET,
+          Key: video.s3Key,
+          UploadId: uploadId,
+        }),
+      );
+    } catch (error) {
+      // Already gone on S3's side, for example removed by a lifecycle rule. The goal is
+      // met either way, so still mark the video as aborted.
+      if (!(error instanceof NoSuchUpload)) throw error;
+    }
+
+    const updated = await db.video.update({
+      where: { id: video.id },
+      data: { status: "ABORTED" },
+    });
+    sendSuccess(res, { message: "Upload cancelled", data: { video: toPublicVideo(updated) } });
   });
 
   return router;
