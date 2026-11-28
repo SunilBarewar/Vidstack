@@ -10,7 +10,8 @@ export const PASSWORD_MAX = 128;
 export function validateEmail(value: string): string | undefined {
   const email = value.trim();
   if (!email) return "Enter your email address";
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return "Enter a valid email address, like you@example.com";
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))
+    return "Enter a valid email address, like you@example.com";
   return undefined;
 }
 

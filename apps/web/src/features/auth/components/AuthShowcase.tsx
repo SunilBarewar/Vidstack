@@ -33,8 +33,7 @@ export function AuthShowcase() {
           </span>
         </h2>
         <p className="mt-3 text-[15px] leading-relaxed text-white/60">
-          Send large videos in resumable parts and get them back in every format your viewers
-          need.
+          Send large videos in resumable parts and get them back in every format your viewers need.
         </p>
       </div>
     </div>

@@ -55,7 +55,9 @@ export async function fetchCurrentAccount(signal?: AbortSignal): Promise<Account
  */
 export function fieldErrorsFrom(error: unknown): Record<string, string> {
   if (!(error instanceof ApiError) || error.code !== "validation_error") return {};
-  const details = error.details as { fieldErrors?: Record<string, string[] | undefined> } | undefined;
+  const details = error.details as
+    | { fieldErrors?: Record<string, string[] | undefined> }
+    | undefined;
   const result: Record<string, string> = {};
   for (const [field, messages] of Object.entries(details?.fieldErrors ?? {})) {
     if (messages?.[0]) result[field] = messages[0];

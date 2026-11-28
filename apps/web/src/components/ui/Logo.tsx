@@ -14,7 +14,15 @@ export function Logo({ className = "" }: { className?: string }) {
         </defs>
         <rect x="6" y="2" width="20" height="4" rx="2" fill="currentColor" opacity="0.35" />
         <rect x="3" y="8" width="26" height="4" rx="2" fill="currentColor" opacity="0.6" />
-        <rect x="0" y="14" width="32" height="18" rx="5" fill="currentColor" mask={`url(#${maskId})`} />
+        <rect
+          x="0"
+          y="14"
+          width="32"
+          height="18"
+          rx="5"
+          fill="currentColor"
+          mask={`url(#${maskId})`}
+        />
       </svg>
       <span className="text-lg font-bold tracking-tight">VidStack</span>
     </span>

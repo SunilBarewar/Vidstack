@@ -50,9 +50,7 @@ export function TextField({
           ].join(" ")}
           {...inputProps}
         />
-        {trailing && (
-          <div className="absolute inset-y-0 right-1 flex items-center">{trailing}</div>
-        )}
+        {trailing && <div className="absolute inset-y-0 right-1 flex items-center">{trailing}</div>}
       </div>
 
       {error ? (
