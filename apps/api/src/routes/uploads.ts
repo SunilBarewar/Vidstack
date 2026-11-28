@@ -18,6 +18,7 @@ import { HttpError } from "@/errors";
 import { s3 } from "@/lib/s3";
 import { requireAuth } from "@/middleware/require-auth";
 import { sendSuccess } from "@/utils/response";
+import { toPublicVideo } from "@/utils/video";
 import { parse } from "@/utils/validation";
 
 /** How long a presigned part URL works. Uppy signs each part just before uploading it. */
@@ -67,21 +68,6 @@ async function findActiveUpload(accountId: string, uploadId: string): Promise<Vi
     throw new HttpError(409, "This upload is already finished or cancelled", "upload_not_active");
   }
   return video;
-}
-
-/** The video fields that are safe to send to clients, with `sizeBytes` as a JSON-safe number. */
-function toPublicVideo(video: VideoModel) {
-  return {
-    id: video.id,
-    title: video.title,
-    filename: video.filename,
-    mimeType: video.mimeType,
-    sizeBytes: Number(video.sizeBytes),
-    status: video.status,
-    uploadedAt: video.uploadedAt,
-    createdAt: video.createdAt,
-    updatedAt: video.updatedAt,
-  };
 }
 
 /**
