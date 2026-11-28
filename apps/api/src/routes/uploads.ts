@@ -23,6 +23,9 @@ import { parse } from "@/utils/validation";
 /** How long a presigned part URL works. Uppy signs each part just before uploading it. */
 const PART_URL_TTL_SECONDS = 15 * 60;
 
+/** The most unfinished uploads listed at once. Older ones can still be cancelled by id. */
+const MAX_IN_PROGRESS = 20;
+
 const uploadParamsSchema = z.object({
   uploadId: z.string().min(1),
 });
@@ -104,6 +107,32 @@ export function uploadsRouter(): Router {
       .int()
       .positive()
       .max(env.UPLOAD_MAX_BYTES, `Videos can be at most ${env.UPLOAD_MAX_BYTES} bytes`),
+    /** `File.lastModified` in the browser: milliseconds since the epoch. Optional. */
+    lastModified: z.number().int().nonnegative().optional(),
+  });
+
+  // Lists the account's unfinished uploads, newest first, so the browser can offer to continue
+  // one when the person picks the same file again. Registered before the `/:uploadId` routes.
+  router.get("/in-progress", async (req, res) => {
+    const videos = await db.video.findMany({
+      where: { accountId: req.accountId!, status: "UPLOADING" },
+      orderBy: { createdAt: "desc" },
+      take: MAX_IN_PROGRESS,
+    });
+    sendSuccess(res, {
+      message: "Unfinished uploads",
+      data: {
+        uploads: videos.map((video) => ({
+          uploadId: video.uploadId,
+          key: video.s3Key,
+          filename: video.filename,
+          mimeType: video.mimeType,
+          sizeBytes: Number(video.sizeBytes),
+          lastModified: video.fileLastModified?.getTime() ?? null,
+          createdAt: video.createdAt,
+        })),
+      },
+    });
   });
 
   // Starts a multipart upload. The browser then uploads the parts straight to S3.
@@ -133,6 +162,7 @@ export function uploadsRouter(): Router {
           filename: input.filename,
           mimeType: input.mimeType,
           sizeBytes: BigInt(input.size),
+          fileLastModified: input.lastModified === undefined ? null : new Date(input.lastModified),
           s3Key,
           uploadId,
         },

@@ -108,6 +108,35 @@ describe("POST /api/uploads (Postgres)", () => {
     expect(stored).toMatchObject({ accountId: account.id, s3Key: key, uploadId: "upload-1" });
   });
 
+  it("stores when the file was last modified so the same file can be recognised later", async () => {
+    stubS3("upload-3");
+    const account = await createAccount();
+    const lastModified = 1_700_000_123_456;
+
+    const res = await request(app)
+      .post("/api/uploads")
+      .set("cookie", await sessionCookie(account.id))
+      .send({ filename: "clip.mp4", mimeType: "video/mp4", size: 1024, lastModified })
+      .expect(201);
+
+    const stored = await db.video.findUniqueOrThrow({ where: { id: res.body.data.video.id } });
+    expect(stored.fileLastModified?.getTime()).toBe(lastModified);
+  });
+
+  it("still starts an upload when no last-modified time is sent", async () => {
+    stubS3("upload-4");
+    const account = await createAccount();
+
+    const res = await request(app)
+      .post("/api/uploads")
+      .set("cookie", await sessionCookie(account.id))
+      .send({ filename: "clip.mp4", mimeType: "video/mp4", size: 1024 })
+      .expect(201);
+
+    const stored = await db.video.findUniqueOrThrow({ where: { id: res.body.data.video.id } });
+    expect(stored.fileLastModified).toBeNull();
+  });
+
   it("aborts the S3 upload when the video can't be saved", async () => {
     const send = stubS3("upload-2");
     // A valid session for an account that doesn't exist makes the insert fail.
@@ -123,6 +152,81 @@ describe("POST /api/uploads (Postgres)", () => {
     expect(abort).toBeInstanceOf(AbortMultipartUploadCommand);
     expect(abort?.input).toMatchObject({ Bucket: "vidstack-test", UploadId: "upload-2" });
     expect(await db.video.count({ where: { uploadId: "upload-2" } })).toBe(0);
+  });
+});
+
+describe("GET /api/uploads/in-progress (Postgres)", () => {
+  it("lists the account's unfinished uploads, newest first, with what's needed to continue them", async () => {
+    const account = await createAccount();
+    const older = await createVideo(account.id, {
+      filename: "old.mp4",
+      sizeBytes: 2048n,
+      fileLastModified: new Date(1_700_000_000_000),
+      createdAt: new Date("2026-01-01T00:00:00Z"),
+    });
+    const newer = await createVideo(account.id, {
+      filename: "new.mp4",
+      createdAt: new Date("2026-02-01T00:00:00Z"),
+    });
+
+    const res = await request(app)
+      .get("/api/uploads/in-progress")
+      .set("cookie", await sessionCookie(account.id))
+      .expect(200);
+
+    expect(res.body.data.uploads).toEqual([
+      {
+        uploadId: newer.uploadId,
+        key: newer.s3Key,
+        filename: "new.mp4",
+        mimeType: "video/mp4",
+        sizeBytes: 1024,
+        lastModified: null,
+        createdAt: "2026-02-01T00:00:00.000Z",
+      },
+      {
+        uploadId: older.uploadId,
+        key: older.s3Key,
+        filename: "old.mp4",
+        mimeType: "video/mp4",
+        sizeBytes: 2048,
+        lastModified: 1_700_000_000_000,
+        createdAt: "2026-01-01T00:00:00.000Z",
+      },
+    ]);
+  });
+
+  it("leaves out finished and cancelled uploads", async () => {
+    const account = await createAccount();
+    await createVideo(account.id, { status: "UPLOADED", uploadedAt: new Date() });
+    await createVideo(account.id, { status: "ABORTED" });
+    const active = await createVideo(account.id);
+
+    const res = await request(app)
+      .get("/api/uploads/in-progress")
+      .set("cookie", await sessionCookie(account.id))
+      .expect(200);
+
+    expect(res.body.data.uploads.map((u: { uploadId: string }) => u.uploadId)).toEqual([
+      active.uploadId,
+    ]);
+  });
+
+  it("never lists another account's uploads", async () => {
+    const owner = await createAccount("owner");
+    const other = await createAccount("other");
+    await createVideo(owner.id);
+
+    const res = await request(app)
+      .get("/api/uploads/in-progress")
+      .set("cookie", await sessionCookie(other.id))
+      .expect(200);
+
+    expect(res.body.data.uploads).toEqual([]);
+  });
+
+  it("requires a login", async () => {
+    await request(app).get("/api/uploads/in-progress").expect(401);
   });
 });
 
