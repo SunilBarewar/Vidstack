@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatBytes, formatDuration } from "@/features/uploads/utils/format";
+import { formatBytes, formatDateTime, formatDuration } from "@/lib/format";
 
 describe("formatBytes", () => {
   it.each([
@@ -20,5 +20,14 @@ describe("formatDuration", () => {
     [3720, "1h 2m"],
   ])("formats %d seconds as %s", (seconds, expected) => {
     expect(formatDuration(seconds)).toBe(expected);
+  });
+});
+
+describe("formatDateTime", () => {
+  it("includes the date and the time", () => {
+    // The exact text follows the viewer's language and time zone, so only check its parts.
+    const text = formatDateTime("2026-11-28T18:30:00.000Z");
+    expect(text).toMatch(/2026/);
+    expect(text).toMatch(/\d{1,2}:\d{2}/);
   });
 });

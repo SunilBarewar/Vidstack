@@ -2,7 +2,7 @@ import { useUppyEvent, useUppyState } from "@uppy/react";
 import { useEffect, useRef, useState } from "react";
 import { IconButton } from "@/components/ui/IconButton";
 import { DropZone } from "@/features/uploads/components/DropZone";
-import { AlertCircleIcon, CloseIcon } from "@/features/uploads/components/icons";
+import { AlertCircleIcon, CloseIcon } from "@/components/ui/icons";
 import { UnfinishedUploads } from "@/features/uploads/components/UnfinishedUploads";
 import { UploadCard } from "@/features/uploads/components/UploadCard";
 import { useSavedBytes } from "@/features/uploads/hooks/useSavedBytes";

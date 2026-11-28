@@ -1,8 +1,8 @@
 import { useState } from "react";
 import { Button } from "@/components/ui/Button";
 import { ProgressBar } from "@/components/ui/ProgressBar";
-import { FilmIcon } from "@/features/uploads/components/icons";
-import { formatBytes } from "@/features/uploads/utils/format";
+import { FilmIcon } from "@/components/ui/icons";
+import { formatBytes } from "@/lib/format";
 import type { ResumableUpload } from "@/features/uploads/utils/matchUpload";
 
 interface UnfinishedUploadsProps {

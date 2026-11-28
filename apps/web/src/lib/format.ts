@@ -17,3 +17,10 @@ export function formatDuration(seconds: number): string {
   if (m < 60) return `${m}m ${s % 60}s`;
   return `${Math.floor(m / 60)}h ${m % 60}m`;
 }
+
+const dateTime = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" });
+
+/** Formats an ISO timestamp in the viewer's own language and time zone: "28 Nov 2026, 23:54". */
+export function formatDateTime(iso: string): string {
+  return dateTime.format(new Date(iso));
+}

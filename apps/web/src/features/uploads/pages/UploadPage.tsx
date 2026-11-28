@@ -2,7 +2,7 @@ import { AppHeader } from "@/components/layout/AppHeader";
 import { AccountMenu, useAuth } from "@/features/auth";
 import { VideoUploader } from "@/features/uploads/components/VideoUploader";
 import { MAX_VIDEO_BYTES } from "@/features/uploads/lib/createUppy";
-import { formatBytes } from "@/features/uploads/utils/format";
+import { formatBytes } from "@/lib/format";
 
 const highlights = [
   {

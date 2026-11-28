@@ -1,8 +1,8 @@
 import { useId, useRef, useState, type DragEvent } from "react";
 import { Button } from "@/components/ui/Button";
-import { UploadCloudIcon } from "@/features/uploads/components/icons";
+import { UploadCloudIcon } from "@/components/ui/icons";
 import { MAX_VIDEO_BYTES } from "@/features/uploads/lib/createUppy";
-import { formatBytes } from "@/features/uploads/utils/format";
+import { formatBytes } from "@/lib/format";
 
 interface DropZoneProps {
   /** Every file the user dropped or picked. The caller decides what to accept. */

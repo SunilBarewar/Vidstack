@@ -2,10 +2,10 @@ import type { Body, Meta, UppyFile } from "@uppy/core";
 import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/Button";
 import { ProgressBar } from "@/components/ui/ProgressBar";
-import { AlertCircleIcon, CheckCircleIcon, FilmIcon } from "@/features/uploads/components/icons";
+import { AlertCircleIcon, CheckCircleIcon, FilmIcon } from "@/components/ui/icons";
 import type { VideoUppy } from "@/features/uploads/lib/createUppy";
 import { bytesUploaded, fileStatus, type FileStatus } from "@/features/uploads/utils/fileStatus";
-import { formatBytes, formatDuration } from "@/features/uploads/utils/format";
+import { formatBytes, formatDuration } from "@/lib/format";
 
 interface UploadCardProps {
   uppy: VideoUppy;
