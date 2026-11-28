@@ -21,15 +21,24 @@
     "db:generate": "pnpm --filter @vidstack/database db:generate",
     "db:migrate": "pnpm --filter @vidstack/database db:migrate",
     "db:deploy": "pnpm --filter @vidstack/database db:deploy",
-    "db:studio": "pnpm --filter @vidstack/database db:studio"
+    "db:studio": "pnpm --filter @vidstack/database db:studio",
+    "prepare": "simple-git-hooks"
   },
   "devDependencies": {
     "@types/node": "^24.19.4",
     "@vitest/coverage-v8": "5.1.2",
+    "lint-staged": "17.6.2",
     "oxfmt": "0.80.0",
     "oxlint": "1.95.0",
+    "simple-git-hooks": "2.14.0",
     "typescript": "^7.0.2",
     "vitest": "5.1.2"
+  },
+  "simple-git-hooks": {
+    "pre-commit": "pnpm exec lint-staged"
+  },
+  "lint-staged": {
+    "*.{ts,tsx,js,jsx,mjs,cjs,json,jsonc,css,html,md,yaml,yml}": "oxfmt --no-error-on-unmatched-pattern"
   },
   "engines": {
     "node": ">=24"
