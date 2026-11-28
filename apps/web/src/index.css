@@ -1,1 +1,138 @@
 @import "tailwindcss";
+
+/*
+ * VidStack design tokens.
+ *
+ * Raw values live as CSS variables on :root (with dark-mode overrides), and `@theme inline`
+ * maps them to Tailwind utilities, so components use `bg-surface`, `text-fg-muted`,
+ * `border-border`, `bg-primary` and so on instead of raw palette colors.
+ */
+:root {
+  /* Surfaces */
+  --vs-canvas: #faf8f5;
+  --vs-surface: #ffffff;
+  --vs-surface-muted: #f3efe9;
+
+  /* Text */
+  --vs-fg: #1c1814;
+  --vs-fg-muted: #6b6157;
+  --vs-fg-subtle: #9a8f83;
+
+  /* Borders */
+  --vs-border: #e8e2d9;
+  --vs-border-strong: #d3cabd;
+
+  /* Brand: amber. Buttons use dark text on amber; links use the deeper `primary-text`
+     shade, since amber itself is too light to read as text on white. */
+  --vs-primary: #f59e0b;
+  --vs-primary-hover: #e08b00;
+  --vs-primary-fg: #1c1204;
+  --vs-primary-soft: #fef3c7;
+  --vs-primary-text: #b45309;
+  --vs-ring: #f59e0b;
+
+  /* Semantic */
+  --vs-danger: #d92d4b;
+  --vs-danger-soft: #fdecef;
+  --vs-success: #12875a;
+  --vs-success-soft: #e6f6ee;
+
+  color-scheme: light;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --vs-canvas: #0c0a08;
+    --vs-surface: #15120f;
+    --vs-surface-muted: #1e1a16;
+
+    --vs-fg: #f5f1ec;
+    --vs-fg-muted: #b3a99d;
+    --vs-fg-subtle: #7f7568;
+
+    --vs-border: #2c2620;
+    --vs-border-strong: #3d352c;
+
+    --vs-primary: #fbbf24;
+    --vs-primary-hover: #fcd34d;
+    --vs-primary-fg: #1c1204;
+    --vs-primary-soft: #3a2a08;
+    --vs-primary-text: #fbbf24;
+    --vs-ring: #fbbf24;
+
+    --vs-danger: #ff6b84;
+    --vs-danger-soft: #3a1520;
+    --vs-success: #3ccf8e;
+    --vs-success-soft: #10301f;
+
+    color-scheme: dark;
+  }
+}
+
+@theme inline {
+  --font-sans: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+
+  --color-canvas: var(--vs-canvas);
+  --color-surface: var(--vs-surface);
+  --color-surface-muted: var(--vs-surface-muted);
+  --color-fg: var(--vs-fg);
+  --color-fg-muted: var(--vs-fg-muted);
+  --color-fg-subtle: var(--vs-fg-subtle);
+  --color-border: var(--vs-border);
+  --color-border-strong: var(--vs-border-strong);
+  --color-primary: var(--vs-primary);
+  --color-primary-hover: var(--vs-primary-hover);
+  --color-primary-fg: var(--vs-primary-fg);
+  --color-primary-soft: var(--vs-primary-soft);
+  --color-primary-text: var(--vs-primary-text);
+  --color-ring: var(--vs-ring);
+  --color-danger: var(--vs-danger);
+  --color-danger-soft: var(--vs-danger-soft);
+  --color-success: var(--vs-success);
+  --color-success-soft: var(--vs-success-soft);
+
+  --radius-field: 0.625rem;
+  --radius-card: 1rem;
+
+  --shadow-card: 0 1px 2px rgb(28 24 20 / 0.04), 0 8px 24px -8px rgb(28 24 20 / 0.08);
+
+  --animate-fade-up: fade-up 0.4s ease-out both;
+  --animate-float: float 6s ease-in-out infinite;
+}
+
+@keyframes fade-up {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes float {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-8px);
+  }
+}
+
+@layer base {
+  body {
+    @apply bg-canvas font-sans text-fg antialiased;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
