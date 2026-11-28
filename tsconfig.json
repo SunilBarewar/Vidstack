@@ -1,4 +1,11 @@
 {
   "files": [],
-  "references": [{ "path": "packages/database" }]
+  "references": [
+    {
+      "path": "packages/database"
+    },
+    {
+      "path": "apps/api/tsconfig.build.json"
+    }
+  ]
 }
