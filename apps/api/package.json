@@ -11,6 +11,7 @@
     "clean": "rm -rf dist *.tsbuildinfo"
   },
   "dependencies": {
+    "@aws-sdk/client-s3": "3.1169.0",
     "@vidstack/database": "workspace:*",
     "cookie-parser": "1.4.7",
     "cors": "2.8.6",
