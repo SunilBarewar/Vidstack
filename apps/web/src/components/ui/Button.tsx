@@ -1,9 +1,9 @@
-import type { ButtonHTMLAttributes } from "react";
+import type { ComponentProps } from "react";
 import { Spinner } from "@/components/ui/Spinner";
 
-type Variant = "primary" | "secondary" | "ghost";
+type Variant = "primary" | "secondary" | "ghost" | "danger";
 
-interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
+interface ButtonProps extends ComponentProps<"button"> {
   variant?: Variant;
   /** Shows a spinner, swaps the label for `loadingText` and blocks further clicks. */
   loading?: boolean;
@@ -16,6 +16,7 @@ const variants: Record<Variant, string> = {
     "bg-primary text-primary-fg shadow-sm shadow-primary/25 hover:bg-primary-hover active:translate-y-px",
   secondary: "border border-border-strong bg-surface text-fg hover:bg-surface-muted",
   ghost: "text-fg-muted hover:bg-surface-muted hover:text-fg",
+  danger: "bg-danger text-danger-fg hover:opacity-90 active:translate-y-px",
 };
 
 export function Button({
