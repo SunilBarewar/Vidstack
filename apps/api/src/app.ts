@@ -10,6 +10,7 @@ import { errorHandler, notFound } from "@/middleware/error-handler";
 import { createRateLimit } from "@/middleware/rate-limit";
 import { authRouter } from "@/routes/auth";
 import { healthRouter, type ReadinessCheck } from "@/routes/health";
+import { uploadsRouter } from "@/routes/uploads";
 
 export interface AppDependencies {
   logger: Logger;
@@ -65,6 +66,7 @@ export function createApp({ logger, checkReadiness }: AppDependencies): Express 
   app.use(cookieParser());
 
   app.use(`${API_PREFIX}/auth`, authRouter());
+  app.use(`${API_PREFIX}/uploads`, uploadsRouter());
 
   app.use(notFound);
   app.use(errorHandler);
