@@ -18,6 +18,9 @@ export interface AppDependencies {
 
 const REQUEST_ID_HEADER = "x-request-id";
 
+/** Every route is served under this prefix, e.g. `/api/auth/login`. */
+export const API_PREFIX = "/api";
+
 export function createApp({ logger, checkReadiness }: AppDependencies): Express {
   const app = express();
 
@@ -47,7 +50,7 @@ export function createApp({ logger, checkReadiness }: AppDependencies): Express 
         res: (res: { statusCode: number }) => ({ statusCode: res.statusCode }),
       },
       // Health checks are polled constantly; keep them out of the logs.
-      autoLogging: { ignore: (req) => req.url?.startsWith("/health") ?? false },
+      autoLogging: { ignore: (req) => req.url?.startsWith(`${API_PREFIX}/health`) ?? false },
     }),
   );
 
@@ -55,13 +58,13 @@ export function createApp({ logger, checkReadiness }: AppDependencies): Express 
   app.use(cors({ origin: env.CORS_ORIGINS, credentials: true }));
 
   // Health checks sit before the rate limiter so probes are never throttled.
-  app.use("/health", healthRouter(checkReadiness));
+  app.use(`${API_PREFIX}/health`, healthRouter(checkReadiness));
 
   app.use(createRateLimit(env.RATE_LIMIT_MAX));
   app.use(express.json({ limit: "1mb" }));
   app.use(cookieParser());
 
-  app.use("/auth", authRouter());
+  app.use(`${API_PREFIX}/auth`, authRouter());
 
   app.use(notFound);
   app.use(errorHandler);

@@ -18,11 +18,11 @@ function buildApp(overrides: Partial<AppDependencies> = {}) {
 
 describe("health", () => {
   it("reports liveness", async () => {
-    await request(buildApp()).get("/health/live").expect(200, { status: "ok" });
+    await request(buildApp()).get("/api/health/live").expect(200, { status: "ok" });
   });
 
   it("reports ready when the readiness check passes", async () => {
-    await request(buildApp()).get("/health/ready").expect(200, { status: "ok" });
+    await request(buildApp()).get("/api/health/ready").expect(200, { status: "ok" });
   });
 
   it("returns 503 when the readiness check fails", async () => {
@@ -31,25 +31,25 @@ describe("health", () => {
         throw new Error("db down");
       },
     });
-    await request(app).get("/health/ready").expect(503, { status: "unavailable" });
+    await request(app).get("/api/health/ready").expect(503, { status: "unavailable" });
   });
 
   it("is not rate limited", async () => {
     setEnv({ RATE_LIMIT_MAX: 1 });
     const app = buildApp();
-    await request(app).get("/health/live").expect(200);
-    await request(app).get("/health/live").expect(200);
+    await request(app).get("/api/health/live").expect(200);
+    await request(app).get("/api/health/live").expect(200);
   });
 });
 
 describe("request id", () => {
   it("generates one when missing", async () => {
-    const res = await request(buildApp()).get("/health/live");
+    const res = await request(buildApp()).get("/api/health/live");
     expect(res.headers["x-request-id"]).toMatch(/^[0-9a-f-]{36}$/);
   });
 
   it("reuses the incoming one", async () => {
-    const res = await request(buildApp()).get("/health/live").set("x-request-id", "abc-123");
+    const res = await request(buildApp()).get("/api/health/live").set("x-request-id", "abc-123");
     expect(res.headers["x-request-id"]).toBe("abc-123");
   });
 });
@@ -109,7 +109,7 @@ describe("errors", () => {
 
 describe("security", () => {
   it("sets security headers and hides the framework", async () => {
-    const res = await request(buildApp()).get("/health/live");
+    const res = await request(buildApp()).get("/api/health/live");
     expect(res.headers["x-content-type-options"]).toBe("nosniff");
     expect(res.headers["x-powered-by"]).toBeUndefined();
   });
@@ -117,9 +117,9 @@ describe("security", () => {
   it("allows configured CORS origins only", async () => {
     setEnv({ CORS_ORIGINS: ["http://allowed.test"] });
     const app = buildApp();
-    const allowed = await request(app).get("/health/live").set("origin", "http://allowed.test");
+    const allowed = await request(app).get("/api/health/live").set("origin", "http://allowed.test");
     expect(allowed.headers["access-control-allow-origin"]).toBe("http://allowed.test");
-    const denied = await request(app).get("/health/live").set("origin", "http://evil.test");
+    const denied = await request(app).get("/api/health/live").set("origin", "http://evil.test");
     expect(denied.headers["access-control-allow-origin"]).toBeUndefined();
   });
 

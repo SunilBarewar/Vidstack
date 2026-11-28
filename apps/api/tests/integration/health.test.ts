@@ -17,6 +17,6 @@ describe("GET /health/ready (Postgres)", () => {
       },
     });
 
-    await request(app).get("/health/ready").expect(200, { status: "ok" });
+    await request(app).get("/api/health/ready").expect(200, { status: "ok" });
   });
 });

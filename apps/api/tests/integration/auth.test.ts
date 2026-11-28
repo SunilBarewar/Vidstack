@@ -28,7 +28,7 @@ describe("auth routes (Postgres)", () => {
     const agent = request.agent(app);
 
     const registered = await agent
-      .post("/auth/register")
+      .post("/api/auth/register")
       .send({ name: "Ada", ...credentials, email: `  ADA${EMAIL_DOMAIN} ` })
       .expect(201);
     expect(registered.body.data.account).toMatchObject({ name: "Ada", email: credentials.email });
@@ -38,24 +38,24 @@ describe("auth routes (Postgres)", () => {
     const stored = await db.account.findUniqueOrThrow({ where: { email: credentials.email } });
     expect(stored.password).not.toBe(credentials.password);
 
-    const me = await agent.get("/auth/me").expect(200);
+    const me = await agent.get("/api/auth/me").expect(200);
     expect(me.body.data.account.id).toBe(registered.body.data.account.id);
 
-    await agent.post("/auth/logout").expect(200);
-    await agent.get("/auth/me").expect(401);
+    await agent.post("/api/auth/logout").expect(200);
+    await agent.get("/api/auth/me").expect(401);
 
-    const loggedIn = await agent.post("/auth/login").send(credentials).expect(200);
+    const loggedIn = await agent.post("/api/auth/login").send(credentials).expect(200);
     expect(loggedIn.body.data.account).not.toHaveProperty("password");
-    await agent.get("/auth/me").expect(200);
+    await agent.get("/api/auth/me").expect(200);
   });
 
   it("rejects a duplicate email", async () => {
     await request(app)
-      .post("/auth/register")
+      .post("/api/auth/register")
       .send({ name: "Ada", ...credentials })
       .expect(201);
     const res = await request(app)
-      .post("/auth/register")
+      .post("/api/auth/register")
       .send({ name: "Other", ...credentials })
       .expect(409);
     expect(res.body.error.code).toBe("email_taken");
@@ -63,16 +63,16 @@ describe("auth routes (Postgres)", () => {
 
   it("gives the same error for a wrong password and an unknown email", async () => {
     await request(app)
-      .post("/auth/register")
+      .post("/api/auth/register")
       .send({ name: "Ada", ...credentials })
       .expect(201);
 
     const wrongPassword = await request(app)
-      .post("/auth/login")
+      .post("/api/auth/login")
       .send({ ...credentials, password: "wrong password" })
       .expect(401);
     const unknownEmail = await request(app)
-      .post("/auth/login")
+      .post("/api/auth/login")
       .send({ ...credentials, email: `nobody${EMAIL_DOMAIN}` })
       .expect(401);
 
