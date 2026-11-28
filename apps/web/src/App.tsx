@@ -7,11 +7,21 @@ import {
   RequireAuth,
 } from "@/features/auth";
 import { UploadPage } from "@/features/uploads";
+import { VideosPage } from "@/features/videos";
+import { AppLayout } from "@/layouts/AppLayout";
 
 const router = createBrowserRouter([
   {
     element: <RequireAuth />,
-    children: [{ path: "/", element: <UploadPage /> }],
+    children: [
+      {
+        element: <AppLayout />,
+        children: [
+          { path: "/", element: <VideosPage /> },
+          { path: "/upload", element: <UploadPage /> },
+        ],
+      },
+    ],
   },
   {
     element: <RedirectIfAuthenticated />,

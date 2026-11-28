@@ -1,6 +1,7 @@
 import type { Body, Meta, UppyFile } from "@uppy/core";
 import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/Button";
+import { ButtonLink } from "@/components/ui/ButtonLink";
 import { ProgressBar } from "@/components/ui/ProgressBar";
 import { AlertCircleIcon, CheckCircleIcon, FilmIcon } from "@/components/ui/icons";
 import type { VideoUppy } from "@/features/uploads/lib/createUppy";
@@ -150,6 +151,9 @@ export function UploadCard({ uppy, file, savedBytes, resume, checking = false }:
                 <p className="mr-auto text-sm font-medium text-success" aria-live="polite">
                   Your video is uploaded.
                 </p>
+                <ButtonLink to="/" variant="secondary">
+                  View my videos
+                </ButtonLink>
                 <Button onClick={() => uppy.clear()}>Upload another video</Button>
               </>
             )}
