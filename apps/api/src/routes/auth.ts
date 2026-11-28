@@ -5,6 +5,7 @@ import { env } from "@/config/env";
 import { hashPassword, verifyPassword } from "@/utils/auth/password";
 import { signToken } from "@/utils/auth/token";
 import { sendSuccess } from "@/utils/response";
+import { parse } from "@/utils/validation";
 import { HttpError } from "@/errors";
 import { createRateLimit } from "@/middleware/rate-limit";
 import { AUTH_COOKIE, requireAuth } from "@/middleware/require-auth";
@@ -33,19 +34,6 @@ const publicAccount = {
   createdAt: true,
   updatedAt: true,
 } as const satisfies Prisma.AccountSelect;
-
-function parse<T extends z.ZodType>(schema: T, body: unknown): z.infer<T> {
-  const result = schema.safeParse(body);
-  if (!result.success) {
-    throw new HttpError(
-      400,
-      "Some fields are invalid",
-      "validation_error",
-      z.flattenError(result.error),
-    );
-  }
-  return result.data;
-}
 
 // Hashed once, then checked against when an email isn't found, so login takes
 // the same time whether or not an account exists.
