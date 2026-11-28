@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { AbortMultipartUploadCommand, CreateMultipartUploadCommand } from "@aws-sdk/client-s3";
-import { db, disconnectDatabase } from "@vidstack/database";
+import { db, disconnectDatabase, type Prisma } from "@vidstack/database";
 import { pino } from "pino";
 import request from "supertest";
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -21,9 +21,34 @@ async function deleteTestAccounts() {
   await db.account.deleteMany({ where: { email: { endsWith: EMAIL_DOMAIN } } });
 }
 
-async function createAccount() {
+async function createAccount(name = "ada") {
   return db.account.create({
-    data: { name: "Ada", email: `ada${EMAIL_DOMAIN}`, password: "not-a-real-hash" },
+    data: { name, email: `${name}${EMAIL_DOMAIN}`, password: "not-a-real-hash" },
+  });
+}
+
+async function sessionCookie(accountId: string) {
+  return `vidstack_session=${await signToken(accountId)}`;
+}
+
+/** Inserts an in-progress upload for the account, as POST /api/uploads would. */
+async function createVideo(
+  accountId: string,
+  overrides: Partial<Prisma.VideoUncheckedCreateInput> = {},
+) {
+  const id = randomUUID();
+  return db.video.create({
+    data: {
+      id,
+      accountId,
+      title: "clip",
+      filename: "clip.mp4",
+      mimeType: "video/mp4",
+      sizeBytes: 1024n,
+      s3Key: `videos/${accountId}/${id}.mp4`,
+      uploadId: `upload-${id}`,
+      ...overrides,
+    },
   });
 }
 
@@ -36,17 +61,16 @@ function stubS3(uploadId = "upload-1") {
   }) as typeof s3.send);
 }
 
+beforeEach(deleteTestAccounts);
+afterEach(() => {
+  vi.restoreAllMocks();
+});
+afterAll(async () => {
+  await deleteTestAccounts();
+  await disconnectDatabase();
+});
+
 describe("POST /api/uploads (Postgres)", () => {
-  beforeEach(deleteTestAccounts);
-  afterEach(() => {
-    vi.restoreAllMocks();
-  });
-
-  afterAll(async () => {
-    await deleteTestAccounts();
-    await disconnectDatabase();
-  });
-
   it("starts a multipart upload and records the video", async () => {
     const send = stubS3("upload-1");
     const account = await createAccount();
@@ -92,5 +116,57 @@ describe("POST /api/uploads (Postgres)", () => {
     expect(abort).toBeInstanceOf(AbortMultipartUploadCommand);
     expect(abort?.input).toMatchObject({ Bucket: "vidstack-test", UploadId: "upload-2" });
     expect(await db.video.count({ where: { uploadId: "upload-2" } })).toBe(0);
+  });
+});
+
+describe("GET /api/uploads/:uploadId/parts/:partNumber (Postgres)", () => {
+  it("returns a presigned URL for the part", async () => {
+    const account = await createAccount();
+    const video = await createVideo(account.id);
+
+    const res = await request(app)
+      .get(`/api/uploads/${video.uploadId}/parts/3`)
+      .set("cookie", await sessionCookie(account.id))
+      .expect(200);
+
+    expect(res.body.data.expiresIn).toBe(900);
+    const url = new URL(res.body.data.url);
+    expect(url.hostname).toBe("vidstack-test.s3.us-east-1.amazonaws.com");
+    expect(url.pathname).toBe(`/${video.s3Key}`);
+    expect(url.searchParams.get("partNumber")).toBe("3");
+    expect(url.searchParams.get("uploadId")).toBe(video.uploadId);
+    expect(url.searchParams.get("X-Amz-Expires")).toBe("900");
+    expect(url.searchParams.get("X-Amz-Signature")).toBeTruthy();
+  });
+
+  it("returns 404 for another account's upload", async () => {
+    const owner = await createAccount("owner");
+    const other = await createAccount("other");
+    const video = await createVideo(owner.id);
+
+    const res = await request(app)
+      .get(`/api/uploads/${video.uploadId}/parts/1`)
+      .set("cookie", await sessionCookie(other.id))
+      .expect(404);
+    expect(res.body.error.code).toBe("upload_not_found");
+  });
+
+  it("returns 404 for an unknown upload", async () => {
+    const account = await createAccount();
+    await request(app)
+      .get("/api/uploads/no-such-upload/parts/1")
+      .set("cookie", await sessionCookie(account.id))
+      .expect(404);
+  });
+
+  it("returns 409 once the upload is finished", async () => {
+    const account = await createAccount();
+    const video = await createVideo(account.id, { status: "UPLOADED", uploadedAt: new Date() });
+
+    const res = await request(app)
+      .get(`/api/uploads/${video.uploadId}/parts/1`)
+      .set("cookie", await sessionCookie(account.id))
+      .expect(409);
+    expect(res.body.error.code).toBe("upload_not_active");
   });
 });

@@ -61,3 +61,17 @@ describe("POST /api/uploads validation", () => {
     expect(res.body.error.details.fieldErrors.size).toEqual(["Videos can be at most 1000 bytes"]);
   });
 });
+
+describe("GET /api/uploads/:uploadId/parts/:partNumber validation", () => {
+  it("returns 401 without a session", async () => {
+    await request(buildApp()).get("/api/uploads/upload-1/parts/1").expect(401);
+  });
+
+  it.each(["0", "10001", "1.5", "abc"])("rejects part number %s", async (partNumber) => {
+    const res = await request(buildApp())
+      .get(`/api/uploads/upload-1/parts/${partNumber}`)
+      .set("cookie", await sessionCookie())
+      .expect(400);
+    expect(res.body.error.details.fieldErrors.partNumber).toBeDefined();
+  });
+});

@@ -1,14 +1,44 @@
 import { randomUUID } from "node:crypto";
 import path from "node:path";
-import { AbortMultipartUploadCommand, CreateMultipartUploadCommand } from "@aws-sdk/client-s3";
+import {
+  AbortMultipartUploadCommand,
+  CreateMultipartUploadCommand,
+  UploadPartCommand,
+} from "@aws-sdk/client-s3";
+import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 import { db, type VideoModel } from "@vidstack/database";
 import { Router } from "express";
 import { z } from "zod";
 import { env } from "@/config/env";
+import { HttpError } from "@/errors";
 import { s3 } from "@/lib/s3";
 import { requireAuth } from "@/middleware/require-auth";
 import { sendSuccess } from "@/utils/response";
 import { parse } from "@/utils/validation";
+
+/** How long a presigned part URL works. Uppy signs each part just before uploading it. */
+const PART_URL_TTL_SECONDS = 15 * 60;
+
+/** S3 numbers parts from 1 to 10,000. */
+const partParamsSchema = z.object({
+  uploadId: z.string().min(1),
+  partNumber: z.coerce.number().int().min(1).max(10_000),
+});
+
+/**
+ * Finds the in-progress upload with this id that belongs to the account. Another account's
+ * upload is reported as not found, so ids can't be probed.
+ */
+async function findActiveUpload(accountId: string, uploadId: string): Promise<VideoModel> {
+  const video = await db.video.findUnique({ where: { uploadId } });
+  if (!video || video.accountId !== accountId) {
+    throw new HttpError(404, "Upload not found", "upload_not_found");
+  }
+  if (video.status !== "UPLOADING") {
+    throw new HttpError(409, "This upload is already finished or cancelled", "upload_not_active");
+  }
+  return video;
+}
 
 /** The video fields that are safe to send to clients, with `sizeBytes` as a JSON-safe number. */
 function toPublicVideo(video: VideoModel) {
@@ -102,6 +132,27 @@ export function uploadsRouter(): Router {
         });
       throw error;
     }
+  });
+
+  // Returns a presigned URL the browser PUTs one part to.
+  router.get("/:uploadId/parts/:partNumber", async (req, res) => {
+    const { uploadId, partNumber } = parse(partParamsSchema, req.params);
+    const video = await findActiveUpload(req.accountId!, uploadId);
+
+    const url = await getSignedUrl(
+      s3,
+      new UploadPartCommand({
+        Bucket: env.S3_BUCKET,
+        Key: video.s3Key,
+        UploadId: uploadId,
+        PartNumber: partNumber,
+      }),
+      { expiresIn: PART_URL_TTL_SECONDS },
+    );
+    sendSuccess(res, {
+      message: "Part URL signed",
+      data: { url, expiresIn: PART_URL_TTL_SECONDS },
+    });
   });
 
   return router;
