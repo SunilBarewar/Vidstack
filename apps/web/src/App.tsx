@@ -1,15 +1,32 @@
-import { VideoUploader } from "@/features/uploads/components/VideoUploader";
+import { createBrowserRouter, Navigate, RouterProvider } from "react-router";
+import {
+  AuthProvider,
+  LoginPage,
+  RedirectIfAuthenticated,
+  RegisterPage,
+  RequireAuth,
+} from "@/features/auth";
+import { UploadPage } from "@/features/uploads";
+
+const router = createBrowserRouter([
+  {
+    element: <RequireAuth />,
+    children: [{ path: "/", element: <UploadPage /> }],
+  },
+  {
+    element: <RedirectIfAuthenticated />,
+    children: [
+      { path: "/login", element: <LoginPage /> },
+      { path: "/register", element: <RegisterPage /> },
+    ],
+  },
+  { path: "*", element: <Navigate to="/" replace /> },
+]);
 
 export function App() {
   return (
-    <main className="mx-auto flex min-h-screen max-w-2xl flex-col justify-center gap-6 px-4 py-10">
-      <div className="flex flex-col gap-3">
-        <h1 className="text-4xl font-bold tracking-tight">VidStack</h1>
-        <p className="text-lg text-gray-600">
-          Upload a video and transcode it into different formats.
-        </p>
-      </div>
-      <VideoUploader />
-    </main>
+    <AuthProvider>
+      <RouterProvider router={router} />
+    </AuthProvider>
   );
 }
