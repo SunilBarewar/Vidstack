@@ -12,6 +12,10 @@ interface UploadCardProps {
   file: UppyFile<Meta, Body>;
   /** Bytes S3 has stored from finished parts. What a paused upload really has. */
   savedBytes: number;
+  /** Set when this video matches an earlier, unfinished upload that starting will continue. */
+  resume?: { savedBytes: number };
+  /** Still looking for an earlier upload of this video, so starting now could duplicate it. */
+  checking?: boolean;
 }
 
 const tile: Record<FileStatus, string> = {
@@ -31,7 +35,7 @@ const pill: Record<FileStatus, { label: string; className: string }> = {
 };
 
 /** The one video being uploaded: its progress, and the actions that fit its state. */
-export function UploadCard({ uppy, file, savedBytes }: UploadCardProps) {
+export function UploadCard({ uppy, file, savedBytes, resume, checking = false }: UploadCardProps) {
   const status = fileStatus(file);
   const name = file.name ?? "Untitled video";
   const total = file.size ?? 0;
@@ -41,9 +45,16 @@ export function UploadCard({ uppy, file, savedBytes }: UploadCardProps) {
   const starting = startClicked && status === "queued";
 
   // While paused, show only what S3 has kept; bytes of unfinished parts are sent again.
-  const shownBytes = status === "paused" ? Math.min(savedBytes, total) : bytesUploaded(file);
+  // When continuing, Uppy's own count only catches up once the first part reports progress, so
+  // never show less than was already saved.
+  const shownBytes =
+    status === "paused"
+      ? Math.min(savedBytes, total)
+      : Math.max(bytesUploaded(file), resume?.savedBytes ?? 0);
   const percent =
     status === "complete" ? 100 : total > 0 ? Math.floor((shownBytes / total) * 100) : 0;
+  const resumePercent =
+    resume && total > 0 ? Math.min(100, Math.floor((resume.savedBytes / total) * 100)) : 0;
 
   return (
     <section
@@ -74,11 +85,32 @@ export function UploadCard({ uppy, file, savedBytes }: UploadCardProps) {
           </span>
         </div>
 
-        {status === "queued" && (
-          <p className="mt-5 text-[13px] text-fg-muted">
-            Check this is the right video, then start the upload. You can pause or cancel it once
-            it's running.
+        {status === "queued" && !resume && (
+          <p className="mt-5 text-[13px] text-fg-muted" aria-live="polite">
+            {checking
+              ? "Checking for an earlier upload of this video…"
+              : "Check this is the right video, then start the upload. You can pause or cancel it once it's running."}
           </p>
+        )}
+
+        {status === "queued" && resume && (
+          <div className="mt-5" aria-live="polite">
+            <p className="text-sm font-medium text-fg">This video was already partly uploaded.</p>
+            <div className="mt-3 flex items-center gap-3">
+              <ProgressBar
+                value={resumePercent}
+                label={`${resumePercent}% of ${name} is already saved`}
+                className="h-2 flex-1"
+              />
+              <span className="w-10 text-right text-[13px] font-medium text-fg-muted tabular-nums">
+                {resumePercent}%
+              </span>
+            </div>
+            <p className="mt-2 text-[13px] text-fg-muted">
+              {formatBytes(resume.savedBytes)} of {formatBytes(total)} saved. Continuing only sends
+              the rest.
+            </p>
+          </div>
         )}
 
         {status !== "complete" && status !== "queued" && (
@@ -142,13 +174,14 @@ export function UploadCard({ uppy, file, savedBytes }: UploadCardProps) {
                 <Button
                   loading={starting}
                   loadingText="Starting…"
+                  disabled={checking}
                   onClick={() => {
                     setStartClicked(true);
                     // Failures land on the file as `error` and show as the failed state.
                     uppy.upload().catch(() => setStartClicked(false));
                   }}
                 >
-                  Start upload
+                  {resume ? "Continue upload" : "Start upload"}
                 </Button>
               </>
             )}
