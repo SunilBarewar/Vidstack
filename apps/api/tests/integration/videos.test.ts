@@ -325,3 +325,67 @@ describe("DELETE /api/videos/:id (Postgres)", () => {
     await request(app).delete(`/api/videos/${randomUUID()}`).expect(401);
   });
 });
+
+describe("GET /api/videos/:id/playback (Postgres)", () => {
+  const playback = async (accountId: string, id: string, status = 200) =>
+    request(app)
+      .get(`/api/videos/${id}/playback`)
+      .set("cookie", await sessionCookie(accountId))
+      .expect(status);
+
+  async function addRendition(videoId: string, accountId: string, height: number) {
+    return db.videoRendition.create({
+      data: {
+        videoId,
+        format: "MP4",
+        height,
+        width: Math.round((height * 16) / 9),
+        s3Key: `transcoded/${accountId}/${videoId}/mp4/${height}p.mp4`,
+        sizeBytes: 1000n,
+        durationSeconds: 12.5,
+      },
+    });
+  }
+
+  it("returns a signed link for each version, largest first", async () => {
+    const account = await createAccount();
+    const video = await createVideo(account.id, { status: "READY", uploadedAt: new Date() });
+    await addRendition(video.id, account.id, 480);
+    await addRendition(video.id, account.id, 1080);
+
+    const res = await playback(account.id, video.id);
+
+    const { sources, durationSeconds } = res.body.data;
+    expect(durationSeconds).toBe(12.5);
+    expect(sources.map((s: { height: number }) => s.height)).toEqual([1080, 480]);
+    expect(sources[0].type).toBe("video/mp4");
+    const url = new URL(sources[0].url);
+    expect(url.pathname).toBe(`/transcoded/${account.id}/${video.id}/mp4/1080p.mp4`);
+    expect(url.searchParams.get("X-Amz-Signature")).toBeTruthy();
+    expect(url.searchParams.get("X-Amz-Expires")).toBe("3600");
+  });
+
+  it("isn't available until the video is ready", async () => {
+    const account = await createAccount();
+    const video = await createVideo(account.id, { status: "PROCESSING", uploadedAt: new Date() });
+    const res = await playback(account.id, video.id, 409);
+    expect(res.body.error.code).toBe("video_not_ready");
+  });
+
+  it("answers 404 for another account's video and a missing one", async () => {
+    const owner = await createAccount("owner");
+    const other = await createAccount("other");
+    const video = await createVideo(owner.id, { status: "READY", uploadedAt: new Date() });
+    await addRendition(video.id, owner.id, 720);
+
+    const theirs = await playback(other.id, video.id, 404);
+    const missing = await playback(owner.id, randomUUID(), 404);
+
+    expect(theirs.body.error.code).toBe("video_not_found");
+    expect(missing.body.error.code).toBe("video_not_found");
+  });
+
+  it("requires a session", async () => {
+    await request(app).get(`/api/videos/${randomUUID()}/playback`).expect(401);
+  });
+});

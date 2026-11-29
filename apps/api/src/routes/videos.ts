@@ -2,7 +2,7 @@ import { db, type Prisma } from "@vidstack/database";
 import { Router } from "express";
 import { z } from "zod";
 import { HttpError } from "@/errors";
-import { deleteVideoFiles } from "@/lib/storage";
+import { deleteVideoFiles, PLAYBACK_URL_TTL_SECONDS, signPlaybackUrl } from "@/lib/storage";
 import { requireAuth } from "@/middleware/require-auth";
 import { sendSuccess } from "@/utils/response";
 import { parse } from "@/utils/validation";
@@ -70,6 +70,42 @@ export function videosRouter(): Router {
       data: {
         videos: page.map(toPublicVideo),
         nextCursor: rows.length > limit && last ? encodeCursor(last) : null,
+      },
+    });
+  });
+
+  // Where to stream a video from: one temporary link per converted version, largest first. Only
+  // the owner can ask, and only once the video is ready. The bucket itself stays private.
+  router.get("/:id/playback", async (req, res) => {
+    const { id } = parse(videoParamsSchema, req.params);
+    const video = await db.video.findUnique({
+      where: { id },
+      include: { renditions: { where: { format: "MP4" }, orderBy: { height: "desc" } } },
+    });
+
+    if (!video || video.accountId !== req.accountId || video.status === "ABORTED") {
+      throw new HttpError(404, "Video not found", "video_not_found");
+    }
+    if (video.status !== "READY" || video.renditions.length === 0) {
+      throw new HttpError(409, "This video isn't ready to watch yet.", "video_not_ready");
+    }
+
+    const sources = await Promise.all(
+      video.renditions.map(async (rendition) => ({
+        height: rendition.height,
+        width: rendition.width,
+        type: "video/mp4",
+        url: await signPlaybackUrl(rendition.s3Key, "video/mp4"),
+      })),
+    );
+
+    sendSuccess(res, {
+      message: "Playback",
+      data: {
+        title: video.title,
+        durationSeconds: video.renditions[0]!.durationSeconds,
+        sources,
+        expiresIn: PLAYBACK_URL_TTL_SECONDS,
       },
     });
   });
