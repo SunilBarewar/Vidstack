@@ -2,8 +2,16 @@ import { useState } from "react";
 import { ButtonLink } from "@/components/ui/ButtonLink";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { IconButton } from "@/components/ui/IconButton";
-import { CheckCircleIcon, FilmIcon, PlayIcon, TrashIcon } from "@/components/ui/icons";
-import type { Video } from "@/features/videos/api/videos";
+import {
+  CheckCircleIcon,
+  FilmIcon,
+  GlobeIcon,
+  PlayIcon,
+  ShareIcon,
+  TrashIcon,
+} from "@/components/ui/icons";
+import type { Video, VideoVisibility } from "@/features/videos/api/videos";
+import { ShareDialog } from "@/features/videos/components/ShareDialog";
 import { StatusBadge } from "@/features/videos/components/StatusBadge";
 import { canDeleteVideo } from "@/features/videos/utils/status";
 import { ApiError } from "@/lib/api";
@@ -13,11 +21,14 @@ interface VideoRowProps {
   video: Video;
   /** Deletes the video. Rejects if it couldn't be deleted. */
   onDelete: (id: string) => Promise<void>;
+  /** Changes who can watch the video. Rejects if it couldn't be changed. */
+  onChangeVisibility: (id: string, visibility: VideoVisibility) => Promise<void>;
 }
 
 /** One video: what it is, how big, when, and where it stands. */
-export function VideoRow({ video, onDelete }: VideoRowProps) {
+export function VideoRow({ video, onDelete, onChangeVisibility }: VideoRowProps) {
   const [confirming, setConfirming] = useState(false);
+  const [sharing, setSharing] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
 
@@ -75,7 +86,14 @@ export function VideoRow({ video, onDelete }: VideoRowProps) {
 
         <div className="flex items-center justify-between gap-3 pl-15 sm:justify-end sm:pl-0">
           <div className="flex flex-col items-start gap-1 sm:items-end">
-            <StatusBadge status={video.status} />
+            <div className="flex items-center gap-2">
+              {video.visibility === "PUBLIC" && (
+                <span className="inline-flex items-center gap-1 text-[12px] font-medium text-fg-muted">
+                  <GlobeIcon className="size-3.5" /> Public
+                </span>
+              )}
+              <StatusBadge status={video.status} />
+            </div>
             <p className="text-[12px] text-fg-subtle">{when}</p>
             {failed && video.failureReason && (
               <p className="max-w-64 truncate text-[12px] text-danger" title={video.failureReason}>
@@ -93,6 +111,11 @@ export function VideoRow({ video, onDelete }: VideoRowProps) {
               Watch<span className="sr-only"> {video.title}</span>
             </ButtonLink>
           )}
+          {ready && (
+            <IconButton label={`Share ${video.title}`} onClick={() => setSharing(true)}>
+              <ShareIcon />
+            </IconButton>
+          )}
           {unfinished && (
             <ButtonLink to="/upload" variant="secondary" className="h-9 shrink-0 px-3">
               Continue<span className="sr-only"> uploading {video.title}</span>
@@ -109,6 +132,14 @@ export function VideoRow({ video, onDelete }: VideoRowProps) {
           )}
         </div>
       </div>
+
+      {sharing && (
+        <ShareDialog
+          video={video}
+          onChangeVisibility={onChangeVisibility}
+          onClose={() => setSharing(false)}
+        />
+      )}
 
       {confirming && (
         <ConfirmDialog

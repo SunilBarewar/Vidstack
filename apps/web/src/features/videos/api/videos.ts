@@ -6,6 +6,9 @@ import { apiRequest } from "@/lib/api";
  */
 export type VideoStatus = "UPLOADING" | "UPLOADED" | "PROCESSING" | "READY" | "FAILED" | "ABORTED";
 
+/** Who can watch a video: only its owner, or anyone through the embed player. */
+export type VideoVisibility = "PRIVATE" | "PUBLIC";
+
 /** A video as the API describes it. */
 export interface Video {
   id: string;
@@ -15,6 +18,7 @@ export interface Video {
   mimeType: string;
   sizeBytes: number;
   status: VideoStatus;
+  visibility: VideoVisibility;
   uploadedAt: string | null;
   /** Why transcoding failed. Only set when the status is FAILED. */
   failureReason: string | null;
@@ -68,4 +72,22 @@ export interface Playback {
 /** Where to stream a ready video from. The links are temporary, so ask again rather than saving them. */
 export function getPlayback(id: string, signal?: AbortSignal) {
   return apiRequest<Playback>(`/videos/${encodeURIComponent(id)}/playback`, { signal });
+}
+
+/** Makes a video public (watchable through the embed player) or private again. */
+export function setVideoVisibility(id: string, visibility: VideoVisibility, signal?: AbortSignal) {
+  return apiRequest<Video>(`/videos/${encodeURIComponent(id)}`, {
+    method: "PATCH",
+    body: { visibility },
+    signal,
+  });
+}
+
+/**
+ * Where the embed player streams a public video from. `parent` is the website the player is
+ * shown on, or `undefined` when the player is opened on its own.
+ */
+export function getEmbedPlayback(id: string, parent: string | undefined, signal?: AbortSignal) {
+  const query = parent === undefined ? "" : `?parent=${encodeURIComponent(parent)}`;
+  return apiRequest<Playback>(`/embed/${encodeURIComponent(id)}/playback${query}`, { signal });
 }

@@ -1,5 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { deleteVideo, listVideos, type Video } from "@/features/videos/api/videos";
+import {
+  deleteVideo,
+  listVideos,
+  setVideoVisibility,
+  type Video,
+  type VideoVisibility,
+} from "@/features/videos/api/videos";
 
 type Phase = "loading" | "ready" | "error";
 type MoreState = "idle" | "loading" | "error";
@@ -68,5 +74,20 @@ export function useVideos() {
     setVideos((prev) => prev.filter((video) => video.id !== id));
   }, []);
 
-  return { videos, phase, hasMore: nextCursor !== null, more, loadMore, retry, remove };
+  /** Changes who can watch a video. Throws if the server refuses, leaving the video as it was. */
+  const changeVisibility = useCallback(async (id: string, visibility: VideoVisibility) => {
+    const updated = await setVideoVisibility(id, visibility);
+    setVideos((prev) => prev.map((video) => (video.id === id ? updated : video)));
+  }, []);
+
+  return {
+    videos,
+    phase,
+    hasMore: nextCursor !== null,
+    more,
+    loadMore,
+    retry,
+    remove,
+    changeVisibility,
+  };
 }
