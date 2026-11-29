@@ -8,5 +8,5 @@
     "incremental": true
   },
   "include": ["src"],
-  "references": [{ "path": "../../packages/database" }]
+  "references": [{ "path": "../../packages/database" }, { "path": "../../packages/logger" }]
 }

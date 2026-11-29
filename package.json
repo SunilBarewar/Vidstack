@@ -16,7 +16,7 @@
     "test:integration": "vitest run --project integration",
     "test:watch": "vitest --project unit",
     "test:coverage": "vitest run --coverage",
-    "dev:api": "pnpm --filter @vidstack/database build && pnpm --filter @vidstack/api dev",
+    "dev:api": "pnpm --filter @vidstack/database --filter @vidstack/logger build && pnpm --filter @vidstack/api dev",
     "dev:web": "pnpm --filter @vidstack/web dev",
     "db:generate": "pnpm --filter @vidstack/database db:generate",
     "db:migrate": "pnpm --filter @vidstack/database db:migrate",

@@ -5,7 +5,7 @@ import express, { type Express } from "express";
 import helmet from "helmet";
 import { pinoHttp } from "pino-http";
 import { env } from "@/config/env";
-import type { Logger } from "@/logger";
+import type { Logger } from "@vidstack/logger";
 import { errorHandler, notFound } from "@/middleware/error-handler";
 import { createRateLimit } from "@/middleware/rate-limit";
 import { authRouter } from "@/routes/auth";

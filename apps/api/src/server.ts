@@ -1,10 +1,14 @@
 import type { Server } from "node:http";
 import { connectDatabase, db, disconnectDatabase } from "@vidstack/database";
+import { createLogger } from "@vidstack/logger";
 import { createApp } from "@/app";
 import { env } from "@/config/env";
-import { createLogger } from "@/logger";
 
-const logger = createLogger();
+const logger = createLogger({
+  level: env.LOG_LEVEL,
+  pretty: env.NODE_ENV === "development",
+  redact: ["req.headers.authorization", "req.headers.cookie", 'res.headers["set-cookie"]'],
+});
 
 process.on("unhandledRejection", (reason) => {
   logger.fatal({ err: reason }, "unhandled promise rejection");
