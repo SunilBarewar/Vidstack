@@ -1,4 +1,9 @@
-import { DeleteObjectsCommand, GetObjectCommand, ListObjectsV2Command } from "@aws-sdk/client-s3";
+import {
+  DeleteObjectsCommand,
+  GetObjectCommand,
+  ListObjectsV2Command,
+  NoSuchKey,
+} from "@aws-sdk/client-s3";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 import type { VideoModel } from "@vidstack/database";
 import { renditionsPrefix } from "@vidstack/storage";
@@ -67,7 +72,11 @@ export const PLAYBACK_URL_TTL_SECONDS = 60 * 60; // 1 hour
  * A temporary link a browser can stream `key` from. The bucket stays private: the link stops
  * working after `PLAYBACK_URL_TTL_SECONDS`, so a copied link doesn't give access for good.
  */
-export function signPlaybackUrl(key: string, contentType: string): Promise<string> {
+export function signPlaybackUrl(
+  key: string,
+  contentType: string,
+  expiresIn = PLAYBACK_URL_TTL_SECONDS,
+): Promise<string> {
   return getSignedUrl(
     s3,
     new GetObjectCommand({
@@ -76,6 +85,17 @@ export function signPlaybackUrl(key: string, contentType: string): Promise<strin
       ResponseContentType: contentType,
       ResponseContentDisposition: "inline",
     }),
-    { expiresIn: PLAYBACK_URL_TTL_SECONDS },
+    { expiresIn },
   );
+}
+
+/** The text of a small file in the bucket, such as a playlist. `null` if there is no such file. */
+export async function readTextObject(key: string): Promise<string | null> {
+  try {
+    const object = await s3.send(new GetObjectCommand({ Bucket: env.S3_BUCKET, Key: key }));
+    return (await object.Body?.transformToString()) ?? null;
+  } catch (error) {
+    if (error instanceof NoSuchKey) return null;
+    throw error;
+  }
 }
