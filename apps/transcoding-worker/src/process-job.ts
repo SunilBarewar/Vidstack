@@ -4,6 +4,7 @@ import { WORK_DIR } from "@/utils/constants";
 import { createWorkDir, removeWorkDir } from "@/lib/work-dir";
 import { downloadSource } from "@/steps/download-source";
 import { transcodeVideo } from "@/steps/transcode-video";
+import { uploadOutputs } from "@/steps/upload-outputs";
 import { verifyVideo } from "@/steps/verify-video";
 import { logger } from "@/utils/logger";
 
@@ -37,6 +38,8 @@ export async function processTranscodeJob(job: Job<TranscodeJobData>): Promise<v
     );
 
     // 4. Upload the transcoded videos back to S3
+    const uploaded = await uploadOutputs(video, renditions);
+    log.info({ keys: uploaded.map(({ s3Key }) => s3Key) }, "renditions uploaded");
 
     // 5. Update the database
 
