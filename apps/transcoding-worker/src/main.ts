@@ -3,7 +3,9 @@ import { createRedisConnection, type RedisConnection } from "@vidstack/queue";
 import type { Worker } from "bullmq";
 import { env } from "@/config/env";
 import { requestShutdown } from "@/lib/shutdown";
+import { removeStaleWorkDirs } from "@/lib/work-dir";
 import { createTranscodeWorker } from "@/queue-worker";
+import { STALE_WORK_DIR_MS, WORK_DIR } from "@/utils/constants";
 import { logger } from "./utils/logger";
 
 let shuttingDown = false;
@@ -13,6 +15,10 @@ let worker: Worker | undefined;
 async function start(): Promise<void> {
   // Fail at boot, not on the first job, if the database is unreachable.
   await connectDatabase();
+
+  // Free the disk space of jobs a crashed worker never cleaned up after.
+  const removed = await removeStaleWorkDirs(WORK_DIR, STALE_WORK_DIR_MS);
+  if (removed.length > 0) logger.warn({ removed }, "removed stale work directories");
 
   // create redis connection
   connection = createRedisConnection(env.REDIS_URL);
