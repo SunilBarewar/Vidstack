@@ -2,6 +2,8 @@
 
 The transcoding worker turns an uploaded video into smaller versions that are easy to play. It lives in [`apps/transcoding-worker`](../apps/transcoding-worker) and runs as its own process, separate from the API.
 
+> Videos are streamed with HLS. For how the files are made, kept private and played, see [Streaming and playback](./streaming.md).
+
 ## The big picture
 
 ```mermaid
