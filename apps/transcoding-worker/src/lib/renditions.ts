@@ -7,6 +7,13 @@ export interface Rendition {
   maxVideoKbps: number;
 }
 
+/**
+ * How long each streaming segment is, in seconds. The encode places a keyframe at every multiple
+ * of this, so each size can be cut into segments at the same moments. That is what lets a player
+ * switch between sizes without a hiccup.
+ */
+export const SEGMENT_SECONDS = 6;
+
 /** The sizes we offer, largest first. */
 const LADDER: Rendition[] = [
   { height: 1080, maxVideoKbps: 5000 },
@@ -56,6 +63,12 @@ export function buildFfmpegArgs(
     `${rendition.maxVideoKbps}k`,
     "-bufsize",
     `${rendition.maxVideoKbps * 2}k`,
+    // A keyframe every `SEGMENT_SECONDS`, and none added at scene changes, so the keyframes of
+    // every size line up. Streaming segments can only start on a keyframe.
+    "-force_key_frames",
+    `expr:gte(t,n_forced*${SEGMENT_SECONDS})`,
+    "-sc_threshold",
+    "0",
     "-pix_fmt",
     "yuv420p",
     ...(info.hasAudio ? ["-c:a", "aac", "-b:a", "128k"] : []),

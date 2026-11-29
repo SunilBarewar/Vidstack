@@ -34,6 +34,12 @@ describe("buildFfmpegArgs", () => {
     expect(args[args.indexOf("-i") + 1]).toBe("in.mp4");
   });
 
+  it("puts a keyframe every 6 seconds and none at scene changes, so every size can be cut alike", () => {
+    const args = buildFfmpegArgs("in.mp4", "out.mp4", rendition, { hasAudio: true });
+    expect(args[args.indexOf("-force_key_frames") + 1]).toBe("expr:gte(t,n_forced*6)");
+    expect(args[args.indexOf("-sc_threshold") + 1]).toBe("0");
+  });
+
   it("encodes audio when the source has some", () => {
     const args = buildFfmpegArgs("in.mp4", "out.mp4", rendition, { hasAudio: true });
     expect(args).toContain("0:a:0");
