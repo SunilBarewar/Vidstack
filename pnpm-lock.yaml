@@ -47,6 +47,9 @@ importers:
       '@vidstack/logger':
         specifier: workspace:*
         version: link:../../packages/logger
+      '@vidstack/queue':
+        specifier: workspace:*
+        version: link:../../packages/queue
       cookie-parser:
         specifier: 1.4.7
         version: 1.4.7

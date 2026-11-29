@@ -16,6 +16,7 @@ import { z } from "zod";
 import { env } from "@/config/env";
 import { HttpError } from "@/errors";
 import { s3 } from "@/lib/s3";
+import { enqueueTranscode } from "@/lib/transcode-queue";
 import { requireAuth } from "@/middleware/require-auth";
 import { sendSuccess } from "@/utils/response";
 import { toPublicVideo } from "@/utils/video";
@@ -246,7 +247,8 @@ export function uploadsRouter(): Router {
     });
   });
 
-  // Joins the uploaded parts into the final object and marks the video as uploaded.
+  // Joins the uploaded parts into the final object, marks the video as uploaded and queues it
+  // for transcoding.
   router.post("/:uploadId/complete", async (req, res) => {
     const { uploadId } = parse(uploadParamsSchema, req.params);
     const { parts } = parse(completeUploadSchema, req.body);
@@ -278,6 +280,12 @@ export function uploadsRouter(): Router {
       where: { id: video.id },
       data: { status: "UPLOADED", uploadedAt: new Date() },
     });
+    // Add job in queue to transcode the video
+    try {
+      await enqueueTranscode(updated.id);
+    } catch (error) {
+      req.log.error({ err: error, videoId: updated.id }, "failed to queue video for transcoding");
+    }
     sendSuccess(res, {
       message: "Upload completed",
       data: { location, video: toPublicVideo(updated) },

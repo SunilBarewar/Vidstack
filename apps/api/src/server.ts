@@ -1,14 +1,9 @@
 import type { Server } from "node:http";
 import { connectDatabase, db, disconnectDatabase } from "@vidstack/database";
-import { createLogger } from "@vidstack/logger";
 import { createApp } from "@/app";
 import { env } from "@/config/env";
-
-const logger = createLogger({
-  level: env.LOG_LEVEL,
-  pretty: env.NODE_ENV === "development",
-  redact: ["req.headers.authorization", "req.headers.cookie", 'res.headers["set-cookie"]'],
-});
+import { logger } from "@/lib/logger";
+import { closeTranscodeQueue } from "@/lib/transcode-queue";
 
 process.on("unhandledRejection", (reason) => {
   logger.fatal({ err: reason }, "unhandled promise rejection");
@@ -63,6 +58,7 @@ async function shutdown(exitCode: number): Promise<void> {
       server.close((error) => (error ? reject(error) : resolve()));
       server.closeIdleConnections();
     });
+    await closeTranscodeQueue();
     await disconnectDatabase();
     logger.info("shutdown complete");
   } catch (error) {

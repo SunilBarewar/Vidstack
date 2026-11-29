@@ -13,9 +13,13 @@ import request from "supertest";
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createApp } from "@/app";
 import { s3 } from "@/lib/s3";
+import { enqueueTranscode } from "@/lib/transcode-queue";
 import { signToken } from "@/utils/auth/token";
 
 // Postgres is real; S3 is stubbed so the tests need no AWS account.
+// The queue needs Redis, so it is stubbed here.
+vi.mock("@/lib/transcode-queue");
+
 const app = createApp({
   logger: pino({ level: "silent" }),
   checkReadiness: async () => {},
@@ -68,7 +72,10 @@ function stubS3(uploadId = "upload-1") {
   }) as typeof s3.send);
 }
 
-beforeEach(deleteTestAccounts);
+beforeEach(async () => {
+  vi.mocked(enqueueTranscode).mockReset().mockResolvedValue();
+  await deleteTestAccounts();
+});
 afterEach(() => {
   vi.restoreAllMocks();
 });
@@ -417,6 +424,22 @@ describe("POST /api/uploads/:uploadId/complete (Postgres)", () => {
     const stored = await db.video.findUniqueOrThrow({ where: { id: video.id } });
     expect(stored.status).toBe("UPLOADED");
     expect(stored.uploadedAt).toBeInstanceOf(Date);
+
+    expect(enqueueTranscode).toHaveBeenCalledExactlyOnceWith(video.id);
+  });
+
+  it("still reports success when the video can't be queued for transcoding", async () => {
+    const account = await createAccount();
+    const video = await createVideo(account.id);
+    vi.spyOn(s3, "send").mockImplementation((async () => ({})) as typeof s3.send);
+    vi.mocked(enqueueTranscode).mockRejectedValue(new Error("redis is down"));
+
+    const res = await request(app)
+      .post(`/api/uploads/${video.uploadId}/complete`)
+      .set("cookie", await sessionCookie(account.id))
+      .send({ parts: [{ PartNumber: 1, ETag: '"a"' }] })
+      .expect(200);
+    expect(res.body.data.video.status).toBe("UPLOADED");
   });
 
   it("returns 400 when S3 rejects the parts and keeps the upload in progress", async () => {
@@ -437,6 +460,7 @@ describe("POST /api/uploads/:uploadId/complete (Postgres)", () => {
       .send({ parts: [{ PartNumber: 1, ETag: '"wrong"' }] })
       .expect(400);
     expect(res.body.error.code).toBe("invalid_parts");
+    expect(enqueueTranscode).not.toHaveBeenCalled();
 
     const stored = await db.video.findUniqueOrThrow({ where: { id: video.id } });
     expect(stored.status).toBe("UPLOADING");

@@ -4,6 +4,7 @@ import { defineConfig } from "vitest/config";
 // test run needs these. The secret is for tests only.
 const testEnv = {
   JWT_SECRET: "test-secret-that-is-at-least-32-characters-long",
+  REDIS_URL: "redis://localhost:1",
   S3_REGION: "us-east-1",
   S3_BUCKET: "vidstack-test",
   AWS_ACCESS_KEY_ID: "test-access-key-id",
