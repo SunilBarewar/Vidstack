@@ -17,6 +17,7 @@
     "@vidstack/database": "workspace:*",
     "@vidstack/logger": "workspace:*",
     "@vidstack/queue": "workspace:*",
+    "@vidstack/storage": "workspace:*",
     "bullmq": "6.7.10",
     "zod": "4.6.7"
   },

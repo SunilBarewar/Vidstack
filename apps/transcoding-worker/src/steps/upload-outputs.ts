@@ -1,8 +1,8 @@
 import { createReadStream } from "node:fs";
 import { Upload } from "@aws-sdk/lib-storage";
 import type { VideoModel } from "@vidstack/database";
+import { buildRenditionKey } from "@vidstack/storage";
 import { env } from "@/config/env";
-import { buildRenditionKey } from "@/lib/keys";
 import { s3 } from "@/lib/s3";
 import type { TranscodedRendition } from "@/steps/transcode-video";
 

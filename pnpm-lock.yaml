@@ -50,6 +50,9 @@ importers:
       '@vidstack/queue':
         specifier: workspace:*
         version: link:../../packages/queue
+      '@vidstack/storage':
+        specifier: workspace:*
+        version: link:../../packages/storage
       cookie-parser:
         specifier: 1.4.7
         version: 1.4.7
@@ -120,6 +123,9 @@ importers:
       '@vidstack/queue':
         specifier: workspace:*
         version: link:../../packages/queue
+      '@vidstack/storage':
+        specifier: workspace:*
+        version: link:../../packages/storage
       bullmq:
         specifier: 6.7.10
         version: 6.7.10(ioredis@6.1.0)(pg@8.23.1)
@@ -214,6 +220,12 @@ importers:
       ioredis:
         specifier: 6.1.0
         version: 6.1.0
+    devDependencies:
+      '@types/node':
+        specifier: ^24.19.4
+        version: 24.19.4
+
+  packages/storage:
     devDependencies:
       '@types/node':
         specifier: ^24.19.4

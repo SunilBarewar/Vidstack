@@ -11,6 +11,9 @@
       "path": "packages/queue"
     },
     {
+      "path": "packages/storage"
+    },
+    {
       "path": "apps/api/tsconfig.build.json"
     },
     {
