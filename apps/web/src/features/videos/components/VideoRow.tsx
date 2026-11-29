@@ -7,21 +7,26 @@ import { formatBytes, formatDateTime } from "@/lib/format";
 /** One video: what it is, how big, when, and where it stands. */
 export function VideoRow({ video }: { video: Video }) {
   const unfinished = video.status === "UPLOADING";
-  const done = video.status === "UPLOADED";
-  const when =
-    done && video.uploadedAt
-      ? `Uploaded ${formatDateTime(video.uploadedAt)}`
-      : `Started ${formatDateTime(video.createdAt)}`;
+  const ready = video.status === "READY";
+  const failed = video.status === "FAILED";
+  // Only an upload that finished has a time to show; an unfinished or cancelled one doesn't.
+  const when = video.uploadedAt
+    ? `Uploaded ${formatDateTime(video.uploadedAt)}`
+    : `Started ${formatDateTime(video.createdAt)}`;
 
   return (
     <li className="flex flex-col gap-3 px-4 py-4 sm:flex-row sm:items-center sm:gap-4 sm:px-5">
       <div className="flex min-w-0 flex-1 items-center gap-4">
         <div
           className={`grid size-11 shrink-0 place-items-center rounded-xl ${
-            done ? "bg-success-soft text-success" : "bg-primary-soft text-primary-text"
+            ready
+              ? "bg-success-soft text-success"
+              : failed
+                ? "bg-danger-soft text-danger"
+                : "bg-primary-soft text-primary-text"
           }`}
         >
-          {done ? <CheckCircleIcon className="size-5" /> : <FilmIcon className="size-5" />}
+          {ready ? <CheckCircleIcon className="size-5" /> : <FilmIcon className="size-5" />}
         </div>
         <div className="min-w-0">
           <p className="truncate text-sm font-semibold text-fg" title={video.title}>

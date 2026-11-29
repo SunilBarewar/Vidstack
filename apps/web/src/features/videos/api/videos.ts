@@ -1,6 +1,10 @@
 import { apiRequest } from "@/lib/api";
 
-export type VideoStatus = "UPLOADING" | "UPLOADED" | "ABORTED";
+/**
+ * Where a video is: an upload in progress, waiting to be transcoded (UPLOADED), being
+ * transcoded, finished, failed, or cancelled.
+ */
+export type VideoStatus = "UPLOADING" | "UPLOADED" | "PROCESSING" | "READY" | "FAILED" | "ABORTED";
 
 /** A video as the API describes it. */
 export interface Video {

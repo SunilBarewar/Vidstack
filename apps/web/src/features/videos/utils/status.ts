@@ -8,7 +8,7 @@ interface StatusInfo {
 }
 
 /**
- * How each status looks. New statuses (such as processing steps) get one line here and show up
+ * How each status looks. A new status gets one line here and show up
  * everywhere videos are listed.
  *
  * "Unfinished" is deliberately not "Uploading": the record stays in this state when someone
@@ -16,6 +16,14 @@ interface StatusInfo {
  */
 export const videoStatus: Record<VideoStatus, StatusInfo> = {
   UPLOADING: { label: "Unfinished", badge: "bg-primary-soft text-primary-text" },
-  UPLOADED: { label: "Uploaded", badge: "bg-success-soft text-success" },
+  // Uploaded and waiting for a worker to pick it up.
+  UPLOADED: { label: "Queued", badge: "bg-surface-muted text-fg" },
+  // Pulses to show work is going on, unless the person prefers reduced motion.
+  PROCESSING: {
+    label: "Processing",
+    badge: "bg-primary-soft text-primary-text motion-safe:animate-pulse",
+  },
+  READY: { label: "Ready", badge: "bg-success-soft text-success" },
+  FAILED: { label: "Failed", badge: "bg-danger-soft text-danger" },
   ABORTED: { label: "Cancelled", badge: "bg-surface-muted text-fg-muted" },
 };

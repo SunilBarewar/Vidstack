@@ -5,7 +5,10 @@ import { videoStatus } from "@/features/videos/utils/status";
 describe("videoStatus", () => {
   it.each<[VideoStatus, string]>([
     ["UPLOADING", "Unfinished"],
-    ["UPLOADED", "Uploaded"],
+    ["UPLOADED", "Queued"],
+    ["PROCESSING", "Processing"],
+    ["READY", "Ready"],
+    ["FAILED", "Failed"],
     ["ABORTED", "Cancelled"],
   ])("labels %s as %s", (status, label) => {
     expect(videoStatus[status].label).toBe(label);
