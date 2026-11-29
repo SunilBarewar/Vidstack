@@ -31,6 +31,14 @@ enum VideoStatus {
   @@map("video_status")
 }
 
+enum RenditionFormat {
+  MP4
+  // For streaming, if it is added later.
+  HLS
+
+  @@map("rendition_format")
+}
+
 model Video {
   id                  String      @id @default(uuid())
   accountId           String      @map("account_id")
@@ -56,6 +64,27 @@ model Video {
   createdAt           DateTime    @default(now()) @map("created_at")
   updatedAt           DateTime    @updatedAt @map("updated_at")
 
+  renditions VideoRendition[]
+
   @@index([accountId, createdAt])
   @@map("videos")
+}
+
+// One transcoded output of a video. For MP4 it is a single file; for HLS it would point at that
+// height's playlist.
+model VideoRendition {
+  id              String          @id @default(uuid())
+  videoId         String          @map("video_id")
+  video           Video           @relation(fields: [videoId], references: [id], onDelete: Cascade)
+  format          RenditionFormat
+  height          Int
+  width           Int
+  s3Key           String          @unique @map("s3_key")
+  sizeBytes       BigInt          @map("size_bytes")
+  durationSeconds Float           @map("duration_seconds")
+  createdAt       DateTime        @default(now()) @map("created_at")
+  updatedAt       DateTime        @updatedAt @map("updated_at")
+
+  @@unique([videoId, format, height])
+  @@map("video_renditions")
 }
