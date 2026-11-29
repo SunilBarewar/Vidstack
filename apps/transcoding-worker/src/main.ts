@@ -1,16 +1,24 @@
 import { connectDatabase, disconnectDatabase } from "@vidstack/database";
-import { createRedisConnection, type RedisConnection } from "@vidstack/queue";
+import {
+  createRedisConnection,
+  createTranscodeQueue,
+  type RedisConnection,
+  type TranscodeQueue,
+} from "@vidstack/queue";
 import type { Worker } from "bullmq";
 import { env } from "@/config/env";
 import { requestShutdown } from "@/lib/shutdown";
 import { removeStaleWorkDirs } from "@/lib/work-dir";
 import { createTranscodeWorker } from "@/queue-worker";
+import { startSweeper } from "@/sweeper";
 import { STALE_WORK_DIR_MS, WORK_DIR } from "@/utils/constants";
 import { logger } from "./utils/logger";
 
 let shuttingDown = false;
 let connection: RedisConnection | undefined;
 let worker: Worker | undefined;
+let queue: TranscodeQueue | undefined;
+let stopSweeper: (() => void) | undefined;
 
 async function start(): Promise<void> {
   // Fail at boot, not on the first job, if the database is unreachable.
@@ -25,6 +33,10 @@ async function start(): Promise<void> {
 
   // create worker
   worker = createTranscodeWorker(connection, env.TRANSCODE_CONCURRENCY);
+
+  // Catches videos that ended up without a job, for example when Redis was down at upload time.
+  queue = createTranscodeQueue(connection);
+  stopSweeper = startSweeper(queue);
 
   logger.info({ concurrency: env.TRANSCODE_CONCURRENCY }, "transcoding worker started");
 }
@@ -60,7 +72,9 @@ async function shutdown(exitCode: number): Promise<void> {
     // Stop the running job's download, ffmpeg or upload now. It goes back in the queue for the
     // next worker, which is better than racing the shutdown timeout and being killed mid-write.
     requestShutdown();
+    stopSweeper?.();
     await worker?.close();
+    await queue?.close();
     await connection?.quit();
     await disconnectDatabase();
     logger.info("shutdown complete");
