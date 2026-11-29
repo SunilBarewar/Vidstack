@@ -9,13 +9,16 @@ datasource db {
 }
 
 model Account {
-  id        String   @id @default(uuid())
-  name      String
-  email     String   @unique
-  password  String
-  createdAt DateTime @default(now()) @map("created_at")
-  updatedAt DateTime @updatedAt @map("updated_at")
-  videos    Video[]
+  id           String   @id @default(uuid())
+  name         String
+  email        String   @unique
+  password     String
+  // Websites allowed to embed this account's public videos, such as "example.com" or
+  // "*.example.com". Empty means no website can. The app's own pages are never restricted.
+  embedDomains String[] @default([]) @map("embed_domains")
+  createdAt    DateTime @default(now()) @map("created_at")
+  updatedAt    DateTime @updatedAt @map("updated_at")
+  videos       Video[]
 
   @@map("accounts")
 }
@@ -31,6 +34,15 @@ enum VideoStatus {
   @@map("video_status")
 }
 
+// Who can watch a video. PRIVATE: only its owner, signed in. PUBLIC: anyone, through the embed
+// player on an allowed website.
+enum VideoVisibility {
+  PRIVATE
+  PUBLIC
+
+  @@map("video_visibility")
+}
+
 enum RenditionFormat {
   MP4
   // For streaming, if it is added later.
@@ -40,28 +52,29 @@ enum RenditionFormat {
 }
 
 model Video {
-  id                  String      @id @default(uuid())
-  accountId           String      @map("account_id")
-  account             Account     @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  id                  String          @id @default(uuid())
+  accountId           String          @map("account_id")
+  account             Account         @relation(fields: [accountId], references: [id], onDelete: Cascade)
   title               String
   filename            String
-  mimeType            String      @map("mime_type")
-  sizeBytes           BigInt      @map("size_bytes")
+  mimeType            String          @map("mime_type")
+  sizeBytes           BigInt          @map("size_bytes")
   // When the file on the user's disk was last changed. With the name and size, it lets the
   // browser recognise the same file again and continue an unfinished upload.
-  fileLastModified    DateTime?   @map("file_last_modified")
-  s3Key               String      @unique @map("s3_key")
-  uploadId            String      @unique @map("upload_id")
-  status              VideoStatus @default(UPLOADING)
-  uploadedAt          DateTime?   @map("uploaded_at")
+  fileLastModified    DateTime?       @map("file_last_modified")
+  s3Key               String          @unique @map("s3_key")
+  uploadId            String          @unique @map("upload_id")
+  status              VideoStatus     @default(UPLOADING)
+  visibility          VideoVisibility @default(PRIVATE)
+  uploadedAt          DateTime?       @map("uploaded_at")
   // Set when a worker picks the video up. A redelivered job overwrites it.
-  processingStartedAt DateTime?   @map("processing_started_at")
+  processingStartedAt DateTime?       @map("processing_started_at")
   // Set when transcoding finishes successfully.
-  transcodedAt        DateTime?   @map("transcoded_at")
+  transcodedAt        DateTime?       @map("transcoded_at")
   // Why the last transcoding attempt failed. Cleared when a retry succeeds.
-  failureReason       String?     @map("failure_reason")
-  createdAt           DateTime    @default(now()) @map("created_at")
-  updatedAt           DateTime    @updatedAt @map("updated_at")
+  failureReason       String?         @map("failure_reason")
+  createdAt           DateTime        @default(now()) @map("created_at")
+  updatedAt           DateTime        @updatedAt @map("updated_at")
 
   renditions VideoRendition[]
 
