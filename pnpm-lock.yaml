@@ -44,6 +44,9 @@ importers:
       '@vidstack/database':
         specifier: workspace:*
         version: link:../../packages/database
+      '@vidstack/logger':
+        specifier: workspace:*
+        version: link:../../packages/logger
       cookie-parser:
         specifier: 1.4.7
         version: 1.4.7
@@ -87,12 +90,31 @@ importers:
       '@types/supertest':
         specifier: 7.2.1
         version: 7.2.1
-      pino-pretty:
-        specifier: 13.2.0
-        version: 13.2.0
       supertest:
         specifier: 7.3.2
         version: 7.3.2
+      tsc-alias:
+        specifier: 1.9.10
+        version: 1.9.10
+      tsx:
+        specifier: 4.23.15
+        version: 4.23.15
+
+  apps/transcoding-worker:
+    dependencies:
+      '@vidstack/database':
+        specifier: workspace:*
+        version: link:../../packages/database
+      '@vidstack/logger':
+        specifier: workspace:*
+        version: link:../../packages/logger
+      zod:
+        specifier: 4.6.7
+        version: 4.6.7
+    devDependencies:
+      '@types/node':
+        specifier: ^24.19.4
+        version: 24.19.4
       tsc-alias:
         specifier: 1.9.10
         version: 1.9.10
@@ -155,6 +177,19 @@ importers:
       prisma:
         specifier: 7.10.1
         version: 7.10.1(@types/node@24.19.4)(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(magicast@0.5.5)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@7.0.2)
+
+  packages/logger:
+    dependencies:
+      pino:
+        specifier: 10.4.0
+        version: 10.4.0
+      pino-pretty:
+        specifier: 13.2.0
+        version: 13.2.0
+    devDependencies:
+      '@types/node':
+        specifier: ^24.19.4
+        version: 24.19.4
 
 packages:
 
