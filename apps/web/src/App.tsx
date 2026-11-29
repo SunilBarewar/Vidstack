@@ -7,10 +7,13 @@ import {
   RequireAuth,
 } from "@/features/auth";
 import { UploadPage } from "@/features/uploads";
-import { VideosPage, WatchPage } from "@/features/videos";
+import { SettingsPage } from "@/features/settings";
+import { EmbedPage, VideosPage, WatchPage } from "@/features/videos";
 import { AppLayout } from "@/layouts/AppLayout";
 
 const router = createBrowserRouter([
+  // The player other websites put in a frame. Public, so it sits outside the sign-in guard.
+  { path: "/embed/:id", element: <EmbedPage /> },
   {
     element: <RequireAuth />,
     children: [
@@ -20,6 +23,7 @@ const router = createBrowserRouter([
           { path: "/", element: <VideosPage /> },
           { path: "/upload", element: <UploadPage /> },
           { path: "/videos/:id", element: <WatchPage /> },
+          { path: "/settings", element: <SettingsPage /> },
         ],
       },
     ],
