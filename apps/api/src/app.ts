@@ -4,6 +4,7 @@ import cors from "cors";
 import express, { type Express } from "express";
 import helmet from "helmet";
 import { pinoHttp } from "pino-http";
+import { API_PREFIX } from "@/config/constants";
 import { env } from "@/config/env";
 import type { Logger } from "@vidstack/logger";
 import { errorHandler, notFound } from "@/middleware/error-handler";
@@ -22,9 +23,6 @@ export interface AppDependencies {
 }
 
 const REQUEST_ID_HEADER = "x-request-id";
-
-/** Every route is served under this prefix, e.g. `/api/auth/login`. */
-export const API_PREFIX = "/api";
 
 export function createApp({ logger, checkReadiness }: AppDependencies): Express {
   const app = express();
