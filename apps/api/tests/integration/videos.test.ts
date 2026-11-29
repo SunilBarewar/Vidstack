@@ -91,6 +91,26 @@ describe("GET /api/videos (Postgres)", () => {
     ]);
   });
 
+  it("sends why a failed video failed, as one short line, and nothing for other videos", async () => {
+    const account = await createAccount();
+    const failed = await createVideo(account.id, {
+      status: "FAILED",
+      uploadedAt: new Date(),
+      failureReason: `ffmpeg exited with code 1:\n${"x".repeat(500)}`,
+    });
+    const processing = await createVideo(account.id, {
+      status: "PROCESSING",
+      uploadedAt: new Date(),
+      failureReason: "left over from an earlier attempt",
+    });
+
+    const res = await list(account.id);
+
+    const byId = new Map(res.body.data.videos.map((v: { id: string }) => [v.id, v]));
+    expect(byId.get(failed.id)).toMatchObject({ failureReason: "ffmpeg exited with code 1:" });
+    expect(byId.get(processing.id)).toMatchObject({ failureReason: null });
+  });
+
   it("leaves out cancelled uploads", async () => {
     const account = await createAccount();
     await createVideo(account.id, { status: "ABORTED" });
