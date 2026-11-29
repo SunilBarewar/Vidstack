@@ -3,6 +3,7 @@ import type { TranscodeJobData } from "@vidstack/queue";
 import { WORK_DIR } from "@/utils/constants";
 import { createWorkDir, removeWorkDir } from "@/lib/work-dir";
 import { downloadSource } from "@/steps/download-source";
+import { finalizeVideo } from "@/steps/finalize-video";
 import { transcodeVideo } from "@/steps/transcode-video";
 import { uploadOutputs } from "@/steps/upload-outputs";
 import { verifyVideo } from "@/steps/verify-video";
@@ -27,7 +28,7 @@ export async function processTranscodeJob(job: Job<TranscodeJobData>): Promise<v
     log.info({ sourcePath }, "source downloaded");
 
     // 3. Transcode the video using ffmpeg
-    const { renditions } = await transcodeVideo(sourcePath, workDir, {
+    const { source, renditions } = await transcodeVideo(sourcePath, workDir, {
       onProgress: (percent) => {
         void job.updateProgress(percent).catch(() => {});
       },
@@ -42,6 +43,7 @@ export async function processTranscodeJob(job: Job<TranscodeJobData>): Promise<v
     log.info({ keys: uploaded.map(({ s3Key }) => s3Key) }, "renditions uploaded");
 
     // 5. Update the database
+    await finalizeVideo(video, source, uploaded);
 
     log.info("transcoding finished");
   } finally {

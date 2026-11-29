@@ -48,8 +48,7 @@ model Video {
   mimeType            String      @map("mime_type")
   sizeBytes           BigInt      @map("size_bytes")
   // When the file on the user's disk was last changed. With the name and size, it lets the
-  // browser recognise the same file again and continue an unfinished upload. Null for uploads
-  // started before this column existed.
+  // browser recognise the same file again and continue an unfinished upload.
   fileLastModified    DateTime?   @map("file_last_modified")
   s3Key               String      @unique @map("s3_key")
   uploadId            String      @unique @map("upload_id")
