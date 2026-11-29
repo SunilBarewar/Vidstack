@@ -1,6 +1,6 @@
 import { Worker } from "bullmq";
 import { TRANSCODE_QUEUE, type RedisConnection, type TranscodeJobData } from "@vidstack/queue";
-import { processTranscodeJob } from "@/jobs/transcode";
+import { processTranscodeJob } from "@/process-job";
 import { logger } from "@/utils/logger";
 
 export function createTranscodeWorker(
