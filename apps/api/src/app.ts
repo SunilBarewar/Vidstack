@@ -8,7 +8,9 @@ import { env } from "@/config/env";
 import type { Logger } from "@vidstack/logger";
 import { errorHandler, notFound } from "@/middleware/error-handler";
 import { createRateLimit } from "@/middleware/rate-limit";
+import { accountRouter } from "@/routes/account";
 import { authRouter } from "@/routes/auth";
+import { embedRouter } from "@/routes/embed";
 import { healthRouter, type ReadinessCheck } from "@/routes/health";
 import { uploadsRouter } from "@/routes/uploads";
 import { videosRouter } from "@/routes/videos";
@@ -67,6 +69,8 @@ export function createApp({ logger, checkReadiness }: AppDependencies): Express 
   app.use(cookieParser());
 
   app.use(`${API_PREFIX}/auth`, authRouter());
+  app.use(`${API_PREFIX}/account`, accountRouter());
+  app.use(`${API_PREFIX}/embed`, embedRouter());
   app.use(`${API_PREFIX}/uploads`, uploadsRouter());
   app.use(`${API_PREFIX}/videos`, videosRouter());
 

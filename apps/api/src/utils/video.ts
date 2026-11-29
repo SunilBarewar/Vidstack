@@ -22,6 +22,7 @@ export function toPublicVideo(video: VideoModel) {
     mimeType: video.mimeType,
     sizeBytes: Number(video.sizeBytes),
     status: video.status,
+    visibility: video.visibility,
     uploadedAt: video.uploadedAt,
     failureReason: publicFailureReason(video),
     createdAt: video.createdAt,

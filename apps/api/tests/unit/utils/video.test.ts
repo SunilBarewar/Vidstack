@@ -14,6 +14,7 @@ function video(overrides: Partial<VideoModel>): VideoModel {
     s3Key: "videos/a1/v1.mp4",
     uploadId: "u1",
     status: "UPLOADING",
+    visibility: "PRIVATE",
     uploadedAt: null,
     processingStartedAt: null,
     transcodedAt: null,

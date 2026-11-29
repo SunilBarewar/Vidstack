@@ -389,3 +389,54 @@ describe("GET /api/videos/:id/playback (Postgres)", () => {
     await request(app).get(`/api/videos/${randomUUID()}/playback`).expect(401);
   });
 });
+
+describe("PATCH /api/videos/:id (Postgres)", () => {
+  const patch = async (accountId: string, id: string, body: unknown, status = 200) =>
+    request(app)
+      .patch(`/api/videos/${id}`)
+      .set("cookie", await sessionCookie(accountId))
+      .send(body as object)
+      .expect(status);
+
+  it("makes a video public and private again", async () => {
+    const account = await createAccount();
+    const video = await createVideo(account.id, { status: "READY", uploadedAt: new Date() });
+    expect(video.visibility).toBe("PRIVATE");
+
+    const made = await patch(account.id, video.id, { visibility: "PUBLIC" });
+    expect(made.body.data.visibility).toBe("PUBLIC");
+    expect((await db.video.findUniqueOrThrow({ where: { id: video.id } })).visibility).toBe(
+      "PUBLIC",
+    );
+
+    const back = await patch(account.id, video.id, { visibility: "PRIVATE" });
+    expect(back.body.data.visibility).toBe("PRIVATE");
+  });
+
+  it("rejects an unknown visibility", async () => {
+    const account = await createAccount();
+    const video = await createVideo(account.id, { status: "READY", uploadedAt: new Date() });
+    const res = await patch(account.id, video.id, { visibility: "UNLISTED" }, 400);
+    expect(res.body.error.code).toBe("validation_error");
+  });
+
+  it("answers 404 for another account's video", async () => {
+    const owner = await createAccount("owner");
+    const other = await createAccount("other");
+    const video = await createVideo(owner.id, { status: "READY", uploadedAt: new Date() });
+
+    const res = await patch(other.id, video.id, { visibility: "PUBLIC" }, 404);
+
+    expect(res.body.error.code).toBe("video_not_found");
+    expect((await db.video.findUniqueOrThrow({ where: { id: video.id } })).visibility).toBe(
+      "PRIVATE",
+    );
+  });
+
+  it("requires a session", async () => {
+    await request(app)
+      .patch(`/api/videos/${randomUUID()}`)
+      .send({ visibility: "PUBLIC" })
+      .expect(401);
+  });
+});
