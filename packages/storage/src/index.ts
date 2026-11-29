@@ -3,7 +3,6 @@
  * is defined once, here:
  *
  *   videos/{accountId}/{videoId}.{ext}               the uploaded original
- *   transcoded/{accountId}/{videoId}/mp4/{height}p.mp4   one file per MP4 rendition
  *   transcoded/{accountId}/{videoId}/hls/master.m3u8              the streaming playlist of sizes
  *   transcoded/{accountId}/{videoId}/hls/{height}p/index.m3u8     one size's playlist
  *   transcoded/{accountId}/{videoId}/hls/{height}p/segment_00000.ts   its pieces, 6 seconds each
@@ -14,14 +13,6 @@
 /** Everything the transcoder made for one video. Delete this prefix to remove all of it. */
 export function renditionsPrefix(accountId: string, videoId: string): string {
   return `transcoded/${accountId}/${videoId}/`;
-}
-
-/**
- * Where an MP4 rendition is stored. Built only from ids and the height, so the key is the same on
- * every attempt: a retried job overwrites its earlier upload instead of piling up files.
- */
-export function buildRenditionKey(accountId: string, videoId: string, height: number): string {
-  return `${renditionsPrefix(accountId, videoId)}mp4/${height}p.mp4`;
 }
 
 /** The master playlist's file name, and where it sits in the `hls/` folder. */
