@@ -1,6 +1,7 @@
 import { WaitingError, type Job } from "bullmq";
 import type { TranscodeJobData } from "@vidstack/queue";
 import { WORK_DIR } from "@/utils/constants";
+import { assertDiskSpace, requiredDiskBytes } from "@/lib/disk-space";
 import { shutdownSignal } from "@/lib/shutdown";
 import { createWorkDir, removeWorkDir } from "@/lib/work-dir";
 import { downloadSource } from "@/steps/download-source";
@@ -31,6 +32,9 @@ export async function processTranscodeJob(
 
   const workDir = await createWorkDir(WORK_DIR, videoId);
   try {
+    // Fail early with a clear message rather than running out of disk halfway through.
+    await assertDiskSpace(workDir, requiredDiskBytes(video.sizeBytes));
+
     // 2. Download the video from S3
     const sourcePath = await downloadSource(video, workDir, shutdownSignal);
     log.info({ sourcePath }, "source downloaded");
