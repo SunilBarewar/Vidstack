@@ -8,6 +8,9 @@
       "path": "packages/logger"
     },
     {
+      "path": "packages/queue"
+    },
+    {
       "path": "apps/api/tsconfig.build.json"
     },
     {

@@ -1,0 +1,24 @@
+{
+  "name": "@vidstack/queue",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc -b",
+    "typecheck": "tsc -b",
+    "clean": "rm -rf dist *.tsbuildinfo"
+  },
+  "dependencies": {
+    "bullmq": "6.7.10",
+    "ioredis": "6.1.0"
+  },
+  "devDependencies": {
+    "@types/node": "^24.19.4"
+  }
+}

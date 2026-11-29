@@ -4,6 +4,8 @@ packages:
 allowBuilds:
   "@prisma/engines": true
   esbuild: true
+  # Optional native speed-up for BullMQ's serializer; it falls back to plain JS without it.
+  msgpackr-extract: false
   prisma: true
   # Its own install script is skipped: the root `prepare` script installs the git hook.
   simple-git-hooks: false
