@@ -1,5 +1,8 @@
 import type { Job } from "bullmq";
 import type { TranscodeJobData } from "@vidstack/queue";
+import { WORK_DIR } from "@/utils/constants";
+import { createWorkDir, removeWorkDir } from "@/lib/work-dir";
+import { downloadSource } from "@/steps/download-source";
 import { verifyVideo } from "@/steps/verify-video";
 import { logger } from "@/utils/logger";
 
@@ -15,15 +18,24 @@ export async function processTranscodeJob(job: Job<TranscodeJobData>): Promise<v
   const video = await verifyVideo(videoId);
   log.info({ s3Key: video.s3Key }, "transcoding started");
 
-  // 2. Download the video from S3
+  const workDir = await createWorkDir(WORK_DIR, videoId);
+  try {
+    // 2. Download the video from S3
+    const sourcePath = await downloadSource(video, workDir);
+    log.info({ sourcePath }, "source downloaded");
 
-  // 3. Transcode the video using ffmpeg
+    // 3. Transcode the video using ffmpeg
 
-  // 4. Upload the transcoded videos back to S3
+    // 4. Upload the transcoded videos back to S3
 
-  // 5. Update the database
+    // 5. Update the database
 
-  // 6. Clean up files (a try/finally around steps 2 to 5 once they create files)
-
-  log.info("transcoding finished");
+    log.info("transcoding finished");
+  } finally {
+    // 6. Clean up files, on success and failure alike. A cleanup error must not hide the
+    // error that made the job fail, so it is only logged.
+    await removeWorkDir(workDir).catch((error: unknown) => {
+      log.warn({ err: error, workDir }, "failed to remove work directory");
+    });
+  }
 }

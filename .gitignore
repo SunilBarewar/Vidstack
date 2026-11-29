@@ -11,3 +11,5 @@ coverage/
 *.tsbuildinfo
 
 test-video-*.mp4
+# The transcoding worker's temporary job files
+apps/transcoding-worker/tmp/
