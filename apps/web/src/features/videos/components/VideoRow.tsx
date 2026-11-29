@@ -2,7 +2,7 @@ import { useState } from "react";
 import { ButtonLink } from "@/components/ui/ButtonLink";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { IconButton } from "@/components/ui/IconButton";
-import { CheckCircleIcon, FilmIcon, TrashIcon } from "@/components/ui/icons";
+import { CheckCircleIcon, FilmIcon, PlayIcon, TrashIcon } from "@/components/ui/icons";
 import type { Video } from "@/features/videos/api/videos";
 import { StatusBadge } from "@/features/videos/components/StatusBadge";
 import { canDeleteVideo } from "@/features/videos/utils/status";
@@ -83,6 +83,16 @@ export function VideoRow({ video, onDelete }: VideoRowProps) {
               </p>
             )}
           </div>
+          {ready && (
+            <ButtonLink
+              to={`/videos/${encodeURIComponent(video.id)}`}
+              variant="secondary"
+              className="h-9 shrink-0 gap-1.5 px-3"
+            >
+              <PlayIcon className="size-4" />
+              Watch<span className="sr-only"> {video.title}</span>
+            </ButtonLink>
+          )}
           {unfinished && (
             <ButtonLink to="/upload" variant="secondary" className="h-9 shrink-0 px-3">
               Continue<span className="sr-only"> uploading {video.title}</span>
