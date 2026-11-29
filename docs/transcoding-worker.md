@@ -26,7 +26,9 @@ The API never does any heavy work. It only drops a note in a queue saying "video
 
 ## What the worker makes
 
-For each video it makes MP4 files at up to four sizes: **1080p, 720p, 480p and 360p**. It never makes a version bigger than the original, so a 720p video gets 720p, 480p and 360p.
+For each video it makes streaming files at up to four sizes: **1080p, 720p, 480p and 360p**. It never makes a version bigger than the original, so a 720p video gets 720p, 480p and 360p.
+
+Each size is cut into small 6-second pieces (this is called HLS), so a player can start quickly and switch sizes when the connection changes. How those files are played is in [Streaming and playback](./streaming.md).
 
 ## The steps
 
@@ -34,14 +36,15 @@ When the worker picks up a job, it does this in order:
 
 1. **Check.** Is the video in the database and ready to convert? If not, stop. The video is marked **Processing**.
 2. **Download.** Copy the original from S3 to a temporary folder on the worker's disk.
-3. **Convert.** Run ffmpeg to make each size.
-4. **Upload.** Put the new files back in S3.
-5. **Save.** Write the new files into the database and mark the video **Ready**.
-6. **Clean up.** Delete the temporary folder. This always happens, even when something went wrong.
+3. **Convert.** Run ffmpeg to make each size. These MP4 files stay on the worker's disk only.
+4. **Package.** Cut each size into 6-second pieces and write the playlists that list them. This copies the video instead of converting it again, so it's quick.
+5. **Upload.** Put the streaming files in S3. The MP4s are not uploaded.
+6. **Save.** Write the new sizes into the database and mark the video **Ready**.
+7. **Clean up.** Delete the temporary folder, MP4s included. This always happens, even when something went wrong.
 
 ```mermaid
 flowchart LR
-    S1["Check"] --> S2["Download"] --> S3["Convert"] --> S4["Upload"] --> S5["Save"] --> S6["Clean up"]
+    S1["Check"] --> S2["Download"] --> S3["Convert"] --> S4["Package"] --> S5["Upload"] --> S6["Save"] --> S7["Clean up"]
 ```
 
 The code for this is in [`process-job.ts`](../apps/transcoding-worker/src/process-job.ts), and each step has its own small file in [`src/steps`](../apps/transcoding-worker/src/steps).
@@ -58,11 +61,13 @@ The code for this is in [`process-job.ts`](../apps/transcoding-worker/src/proces
 ## Where the files go in S3
 
 ```
-videos/{account}/{video}.mp4                       the original upload
-transcoded/{account}/{video}/mp4/720p.mp4          a converted version
+videos/{account}/{video}.mp4                              the original upload
+transcoded/{account}/{video}/hls/master.m3u8              the list of sizes
+transcoded/{account}/{video}/hls/720p/index.m3u8          one size's list of pieces
+transcoded/{account}/{video}/hls/720p/segment_00000.ts    6 seconds of video
 ```
 
-Every converted version of a video sits under one folder, so they're easy to find and delete together.
+Everything the worker makes for a video sits under one folder, so it's easy to find and delete together.
 
 ## When something goes wrong
 

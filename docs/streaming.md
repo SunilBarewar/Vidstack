@@ -62,6 +62,62 @@ Only after one of these checks passes does the API hand out a token.
 - It works for **6 hours**. The temporary S3 links inside the playlists last 6 hours too. That's long enough for a long film and a long pause, because the player only loads each size's playlist once.
 - The playlist routes check the token and nothing else. They only serve the exact file names the worker writes, so a playlist can't be used to reach any other file.
 
+## How the token and the S3 links work together
+
+There are two proofs in play. They answer different questions.
+
+|            | Playback token                          | Presigned S3 link                          |
+| ---------- | --------------------------------------- | ------------------------------------------ |
+| Made by    | Our API                                 | Our API, using the AWS keys                |
+| Checked by | Our API                                 | S3 itself                                  |
+| Answers    | "May this person watch **this video**?" | "May this request read **this one file**?" |
+| Lasts      | 6 hours                                 | 6 hours                                    |
+
+Think of a cinema. The token is your **ticket**, checked at the box office (our API). The presigned link is a **wristband** for one door, checked by the door (S3).
+
+```mermaid
+flowchart LR
+    A["Who are you?"] --> B["Playback token"]
+    B --> C["Playlist routes"]
+    C --> D["Signed S3 links"]
+    D --> E["S3 serves pieces"]
+```
+
+1. **Who are you?** The API checks the viewer: the owner's session cookie, or a public video on an allowed website. If that fails, nothing below happens.
+2. **Playback token.** The API signs a small token that says "valid for this video, for 6 hours". Only the API knows the secret, so nobody can forge or edit one.
+3. **Playlist routes.** Every playlist request carries the token. The route checks the signature, the expiry, that the token names this exact video, and that the video is ready. Then it reads the playlist from S3 with the AWS keys.
+4. **Signed S3 links.** The playlist stored in S3 only lists names like `segment_00000.ts`. Before it's sent to the player, the API swaps each name for a **presigned URL**:
+
+   ```
+   https://my-bucket.s3.ap-south-1.amazonaws.com/transcoded/…/720p/segment_00000.ts
+     ?X-Amz-Algorithm=AWS4-HMAC-SHA256
+     &X-Amz-Credential=…
+     &X-Amz-Expires=21600
+     &X-Amz-Signature=9f3a…
+   ```
+
+   The signature is a hash of the exact file path and expiry, made with the AWS secret key. Making it is a local calculation with no call to S3, so signing hundreds of segments is quick.
+
+5. **S3 serves the pieces.** The browser fetches each piece straight from S3. S3 works out the signature again with its own copy of the secret and compares. It only matches if the path and expiry are untouched.
+
+### Why two layers
+
+A presigned link covers **exactly one file**, and a video has hundreds of pieces. The player needs the playlist to know what the pieces are, so we can't give it every link up front. Instead the token is the one small thing the player holds, and the playlist routes make the links on demand, already signed.
+
+The token is also where our own rules live: owner, public, allowed website. S3 knows nothing about those.
+
+### What each one can't do
+
+- A token for one video **can't** read another. The route compares the token's video with the one in the address.
+- A playback token **can't** be used as a sign-in cookie, or the other way round. They use different signing keys.
+- A segment link **can't** be changed to point at another file, because the signature covers the path.
+- A playlist that lists unexpected file names is rejected, so we never sign an arbitrary path.
+
+### The limits
+
+- Anyone who gets a copy of the token or a link can use it until it expires, which is 6 hours. That's the price of letting a player watch a long film, or come back after a long pause, without asking again.
+- This stops strangers, hotlinking and guessing paths. It isn't DRM: a viewer can still record or save what they're allowed to watch.
+
 ## Embedding on another website
 
 1. In the videos list, open **Share** on a ready video and choose **Public**.
