@@ -11,6 +11,7 @@ import { createRateLimit } from "@/middleware/rate-limit";
 import { accountRouter } from "@/routes/account";
 import { authRouter } from "@/routes/auth";
 import { embedRouter } from "@/routes/embed";
+import { hlsRouter } from "@/routes/hls";
 import { healthRouter, type ReadinessCheck } from "@/routes/health";
 import { uploadsRouter } from "@/routes/uploads";
 import { videosRouter } from "@/routes/videos";
@@ -71,6 +72,7 @@ export function createApp({ logger, checkReadiness }: AppDependencies): Express 
   app.use(`${API_PREFIX}/auth`, authRouter());
   app.use(`${API_PREFIX}/account`, accountRouter());
   app.use(`${API_PREFIX}/embed`, embedRouter());
+  app.use(`${API_PREFIX}/hls`, hlsRouter());
   app.use(`${API_PREFIX}/uploads`, uploadsRouter());
   app.use(`${API_PREFIX}/videos`, videosRouter());
 
