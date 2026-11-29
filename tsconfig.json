@@ -5,6 +5,9 @@
       "path": "packages/database"
     },
     {
+      "path": "packages/logger"
+    },
+    {
       "path": "apps/api/tsconfig.build.json"
     }
   ]
