@@ -1,6 +1,7 @@
-import type { Job } from "bullmq";
+import { WaitingError, type Job } from "bullmq";
 import type { TranscodeJobData } from "@vidstack/queue";
 import { WORK_DIR } from "@/utils/constants";
+import { shutdownSignal } from "@/lib/shutdown";
 import { createWorkDir, removeWorkDir } from "@/lib/work-dir";
 import { downloadSource } from "@/steps/download-source";
 import { finalizeVideo } from "@/steps/finalize-video";
@@ -11,9 +12,12 @@ import { logger } from "@/utils/logger";
 
 /**
  * Transcodes one video. A thrown error makes BullMQ retry the job, up to its attempt limit, so
- * errors must propagate: never catch one here without rethrowing it.
+ * errors must propagate: any catch here must rethrow.
  */
-export async function processTranscodeJob(job: Job<TranscodeJobData>): Promise<void> {
+export async function processTranscodeJob(
+  job: Job<TranscodeJobData>,
+  token?: string,
+): Promise<void> {
   const { videoId } = job.data;
   const log = logger.child({ jobId: job.id, videoId });
 
@@ -24,11 +28,12 @@ export async function processTranscodeJob(job: Job<TranscodeJobData>): Promise<v
   const workDir = await createWorkDir(WORK_DIR, videoId);
   try {
     // 2. Download the video from S3
-    const sourcePath = await downloadSource(video, workDir);
+    const sourcePath = await downloadSource(video, workDir, shutdownSignal);
     log.info({ sourcePath }, "source downloaded");
 
     // 3. Transcode the video using ffmpeg
     const { source, renditions } = await transcodeVideo(sourcePath, workDir, {
+      signal: shutdownSignal,
       onProgress: (percent) => {
         void job.updateProgress(percent).catch(() => {});
       },
@@ -39,13 +44,22 @@ export async function processTranscodeJob(job: Job<TranscodeJobData>): Promise<v
     );
 
     // 4. Upload the transcoded videos back to S3
-    const uploaded = await uploadOutputs(video, renditions);
+    const uploaded = await uploadOutputs(video, renditions, shutdownSignal);
     log.info({ keys: uploaded.map(({ s3Key }) => s3Key) }, "renditions uploaded");
 
     // 5. Update the database
     await finalizeVideo(video, source, uploaded);
 
     log.info("transcoding finished");
+  } catch (error) {
+    // The worker is shutting down, not the video failing. Put the job back in the queue without
+    // using up an attempt, so the next worker to start (or another one) picks it up again.
+    if (shutdownSignal.aborted && token) {
+      log.info("shutdown interrupted the job, returning it to the queue");
+      await job.moveToWait(token);
+      throw new WaitingError();
+    }
+    throw error;
   } finally {
     // 6. Clean up files, on success and failure alike. A cleanup error must not hide the
     // error that made the job fail, so it is only logged.

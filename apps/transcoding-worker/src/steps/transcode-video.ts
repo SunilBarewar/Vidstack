@@ -20,13 +20,15 @@ export interface TranscodeResult {
 export interface TranscodeOptions {
   /** Called with overall progress as a whole percent, from 0 to 100. */
   onProgress?: (percent: number) => void;
+  /** Aborting stops the transcode that is running. */
+  signal?: AbortSignal;
 }
 
 /** Transcodes the downloaded source into each rendition, one after the other, inside `workDir`. */
 export async function transcodeVideo(
   sourcePath: string,
   workDir: string,
-  { onProgress }: TranscodeOptions = {},
+  { onProgress, signal }: TranscodeOptions = {},
 ): Promise<TranscodeResult> {
   const source = await probeVideo(sourcePath);
   const plan = selectRenditions(source.height);
@@ -40,6 +42,7 @@ export async function transcodeVideo(
 
     await runFfmpeg(buildFfmpegArgs(sourcePath, filePath, rendition, source), {
       durationSeconds: source.durationSeconds,
+      signal,
       onProgress: (fraction) => {
         // Report each whole percent once, not every line ffmpeg prints.
         const percent = Math.floor(((index + fraction) / plan.length) * 100);

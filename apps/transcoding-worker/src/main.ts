@@ -2,6 +2,7 @@ import { connectDatabase, disconnectDatabase } from "@vidstack/database";
 import { createRedisConnection, type RedisConnection } from "@vidstack/queue";
 import type { Worker } from "bullmq";
 import { env } from "@/config/env";
+import { requestShutdown } from "@/lib/shutdown";
 import { createTranscodeWorker } from "@/queue-worker";
 import { logger } from "./utils/logger";
 
@@ -50,8 +51,9 @@ async function shutdown(exitCode: number): Promise<void> {
   forceExit.unref();
 
   try {
-    // Stop taking jobs and let the running one finish. If it outlasts the shutdown timeout,
-    // it is abandoned and BullMQ hands it to a worker once its lock expires.
+    // Stop the running job's download, ffmpeg or upload now. It goes back in the queue for the
+    // next worker, which is better than racing the shutdown timeout and being killed mid-write.
+    requestShutdown();
     await worker?.close();
     await connection?.quit();
     await disconnectDatabase();

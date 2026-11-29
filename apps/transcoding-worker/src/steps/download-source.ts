@@ -17,6 +17,7 @@ import { logger } from "@/utils/logger";
 export async function downloadSource(
   video: Pick<VideoModel, "s3Key" | "sizeBytes">,
   workDir: string,
+  signal?: AbortSignal,
 ): Promise<string> {
   // Keep a short, plain extension (like .mp4) so tools can recognise the file.
   const extension = path.extname(video.s3Key).toLowerCase();
@@ -31,6 +32,7 @@ export async function downloadSource(
   try {
     ({ Body: body } = await s3.send(
       new GetObjectCommand({ Bucket: env.S3_BUCKET, Key: video.s3Key }),
+      { abortSignal: signal },
     ));
   } catch (error) {
     // Retrying can't bring back an object that isn't there.
@@ -43,7 +45,7 @@ export async function downloadSource(
     throw new Error(`S3 returned no readable body for ${video.s3Key}`);
   }
 
-  await pipeline(body, createWriteStream(destination));
+  await pipeline(body, createWriteStream(destination), { signal });
 
   // A cut-off download would otherwise be transcoded into a broken video. Throwing makes the
   // job retry the download.

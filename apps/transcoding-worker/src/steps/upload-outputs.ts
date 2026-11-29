@@ -20,6 +20,7 @@ const PART_SIZE_BYTES = 16 * 1024 * 1024;
 export async function uploadOutputs(
   video: Pick<VideoModel, "id" | "accountId">,
   renditions: TranscodedRendition[],
+  signal?: AbortSignal,
 ): Promise<UploadedRendition[]> {
   const uploaded: UploadedRendition[] = [];
 
@@ -29,7 +30,7 @@ export async function uploadOutputs(
 
     // The file is streamed in parts, never read into memory. Upload splits large files into a
     // multipart upload, and abandons it (so no parts are left billing) if one fails.
-    await new Upload({
+    const upload = new Upload({
       client: s3,
       partSize: PART_SIZE_BYTES,
       params: {
@@ -38,7 +39,16 @@ export async function uploadOutputs(
         Body: createReadStream(rendition.filePath),
         ContentType: "video/mp4",
       },
-    }).done();
+    });
+    // On shutdown, abandon the upload so S3 doesn't keep (and bill for) the parts sent so far.
+    const abort = () => void upload.abort();
+    if (signal?.aborted) abort();
+    signal?.addEventListener("abort", abort, { once: true });
+    try {
+      await upload.done();
+    } finally {
+      signal?.removeEventListener("abort", abort);
+    }
 
     uploaded.push({ ...rendition, s3Key });
   }

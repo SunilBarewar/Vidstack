@@ -13,12 +13,21 @@ export interface RunFfmpegOptions {
   durationSeconds: number;
   /** Called with how far along the encode is, from 0 to 1. */
   onProgress?: (fraction: number) => void;
+  /** Aborting stops ffmpeg and rejects with the signal's reason. */
+  signal?: AbortSignal;
 }
 
 /** Runs ffmpeg and resolves when it exits cleanly. Rejects with the end of its log if it fails. */
 export function runFfmpeg(args: string[], options: RunFfmpegOptions): Promise<void> {
+  const { signal } = options;
   return new Promise((resolve, reject) => {
+    if (signal?.aborted) return reject(signal.reason);
+
     const child = spawn("ffmpeg", args, { stdio: ["ignore", "pipe", "pipe"] });
+
+    // SIGTERM lets ffmpeg close its output file properly before it exits.
+    const stop = () => child.kill("SIGTERM");
+    signal?.addEventListener("abort", stop, { once: true });
 
     // Keep only the end of the log: ffmpeg prints a lot, and the error is usually at the bottom.
     const logTail: string[] = [];
@@ -41,9 +50,12 @@ export function runFfmpeg(args: string[], options: RunFfmpegOptions): Promise<vo
       );
     });
 
-    child.on("close", (code, signal) => {
+    child.on("close", (code, killedBy) => {
+      signal?.removeEventListener("abort", stop);
+      // Report an abort as the abort, not as an ffmpeg failure.
+      if (signal?.aborted) return reject(signal.reason);
       if (code === 0) return resolve();
-      const reason = signal ? `was stopped by ${signal}` : `exited with code ${code}`;
+      const reason = killedBy ? `was stopped by ${killedBy}` : `exited with code ${code}`;
       reject(new Error(`ffmpeg ${reason}:\n${logTail.join("\n")}`));
     });
   });

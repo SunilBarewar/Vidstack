@@ -19,7 +19,7 @@ afterAll(async () => {
 });
 
 /** Makes a short test clip with a picture and (optionally) a tone. */
-function makeClip(name: string, size: string, withAudio: boolean): string {
+function makeClip(name: string, size: string, withAudio: boolean, seconds = 2): string {
   const file = path.join(dir, name);
   execFileSync(
     "ffmpeg",
@@ -28,8 +28,8 @@ function makeClip(name: string, size: string, withAudio: boolean): string {
       "-f",
       "lavfi",
       "-i",
-      `testsrc=size=${size}:rate=15:duration=2`,
-      ...(withAudio ? ["-f", "lavfi", "-i", "sine=frequency=440:duration=2"] : []),
+      `testsrc=size=${size}:rate=15:duration=${seconds}`,
+      ...(withAudio ? ["-f", "lavfi", "-i", `sine=frequency=440:duration=${seconds}`] : []),
       "-c:v",
       "libx264",
       "-pix_fmt",
@@ -71,6 +71,29 @@ describe.skipIf(!hasFfmpeg)("transcodeVideo (real ffmpeg)", () => {
     const { renditions } = await transcodeVideo(source, dir);
     expect(renditions.map((r) => r.height)).toEqual([360]);
     expect(await probeVideo(renditions[0]!.filePath)).toMatchObject({ hasAudio: false });
+  });
+
+  it("stops ffmpeg and rejects with the abort reason when the signal fires", async () => {
+    // Long enough that the encode is still running when we abort it.
+    const source = makeClip("long.mp4", "1280x720", true, 120);
+    const controller = new AbortController();
+    const reason = new Error("the worker is shutting down");
+
+    const started = Date.now();
+    const result = transcodeVideo(source, dir, { signal: controller.signal });
+    setTimeout(() => controller.abort(reason), 500);
+
+    await expect(result).rejects.toBe(reason);
+    // Far sooner than the encode would have taken.
+    expect(Date.now() - started).toBeLessThan(10_000);
+  });
+
+  it("does not start ffmpeg when the signal is already aborted", async () => {
+    const source = makeClip("pre-aborted.mp4", "640x360", false);
+    const reason = new Error("already stopping");
+    await expect(transcodeVideo(source, dir, { signal: AbortSignal.abort(reason) })).rejects.toBe(
+      reason,
+    );
   });
 
   it("fails for good, without retrying, when the file is not a video", async () => {
