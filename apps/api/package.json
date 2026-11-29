@@ -17,6 +17,7 @@
     "@vidstack/database": "workspace:*",
     "@vidstack/logger": "workspace:*",
     "@vidstack/queue": "workspace:*",
+    "@vidstack/storage": "workspace:*",
     "cookie-parser": "1.4.7",
     "cors": "2.8.6",
     "express": "5.3.0",

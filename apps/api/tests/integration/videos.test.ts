@@ -2,8 +2,10 @@ import { randomUUID } from "node:crypto";
 import { db, disconnectDatabase, type Prisma } from "@vidstack/database";
 import { pino } from "pino";
 import request from "supertest";
-import { afterAll, beforeEach, describe, expect, it } from "vitest";
+import { DeleteObjectsCommand, ListObjectsV2Command } from "@aws-sdk/client-s3";
+import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createApp } from "@/app";
+import { s3 } from "@/lib/s3";
 import { signToken } from "@/utils/auth/token";
 
 const app = createApp({
@@ -57,6 +59,9 @@ async function list(accountId: string, query = "", status = 200) {
 }
 
 beforeEach(deleteTestAccounts);
+afterEach(() => {
+  vi.restoreAllMocks();
+});
 afterAll(async () => {
   await deleteTestAccounts();
   await disconnectDatabase();
@@ -212,5 +217,111 @@ describe("GET /api/videos (Postgres)", () => {
 
   it("requires a login", async () => {
     await request(app).get("/api/videos").expect(401);
+  });
+});
+
+describe("DELETE /api/videos/:id (Postgres)", () => {
+  /** Stubs S3 so listing the transcoded folder returns `listed`; returns the delete requests. */
+  function stubS3(listed: string[] = []) {
+    return vi.spyOn(s3, "send").mockImplementation((async (command: unknown) => {
+      if (command instanceof ListObjectsV2Command) {
+        return { Contents: listed.map((Key) => ({ Key })) };
+      }
+      return {};
+    }) as typeof s3.send);
+  }
+
+  const remove = async (accountId: string, id: string, status = 200) =>
+    request(app)
+      .delete(`/api/videos/${id}`)
+      .set("cookie", await sessionCookie(accountId))
+      .expect(status);
+
+  it("deletes the video's files from S3 and its record, with its renditions", async () => {
+    const account = await createAccount();
+    const video = await createVideo(account.id, { status: "READY", uploadedAt: new Date() });
+    const rendition = `transcoded/${account.id}/${video.id}/mp4/720p.mp4`;
+    await db.videoRendition.create({
+      data: {
+        videoId: video.id,
+        format: "MP4",
+        height: 720,
+        width: 1280,
+        s3Key: rendition,
+        sizeBytes: 1000n,
+        durationSeconds: 5,
+      },
+    });
+    const send = stubS3([rendition]);
+
+    const res = await remove(account.id, video.id);
+
+    expect(res.body.data).toEqual({ id: video.id });
+    const calls = send.mock.calls.map(([command]) => command);
+    const list = calls.find((c) => c instanceof ListObjectsV2Command);
+    expect(list?.input.Prefix).toBe(`transcoded/${account.id}/${video.id}/`);
+    const del = calls.find((c) => c instanceof DeleteObjectsCommand);
+    expect(del?.input.Delete?.Objects?.map((o) => o.Key)).toEqual([video.s3Key, rendition]);
+
+    expect(await db.video.findUnique({ where: { id: video.id } })).toBeNull();
+    expect(await db.videoRendition.count({ where: { videoId: video.id } })).toBe(0);
+  });
+
+  it.each(["UPLOADED", "FAILED"] as const)("deletes a %s video too", async (status) => {
+    const account = await createAccount();
+    const video = await createVideo(account.id, { status, uploadedAt: new Date() });
+    stubS3();
+    await remove(account.id, video.id);
+    expect(await db.video.findUnique({ where: { id: video.id } })).toBeNull();
+  });
+
+  it("refuses a video that is being processed, and touches nothing", async () => {
+    const account = await createAccount();
+    const video = await createVideo(account.id, { status: "PROCESSING", uploadedAt: new Date() });
+    const send = stubS3();
+
+    const res = await remove(account.id, video.id, 409);
+
+    expect(res.body.error.code).toBe("video_processing");
+    expect(send).not.toHaveBeenCalled();
+    expect(await db.video.findUnique({ where: { id: video.id } })).not.toBeNull();
+  });
+
+  it("refuses an unfinished upload, which is cancelled rather than deleted", async () => {
+    const account = await createAccount();
+    const video = await createVideo(account.id, { status: "UPLOADING" });
+    stubS3();
+    const res = await remove(account.id, video.id, 409);
+    expect(res.body.error.code).toBe("upload_in_progress");
+  });
+
+  it("answers 404 for a cancelled upload, a missing video and another account's video", async () => {
+    const account = await createAccount("ada");
+    const other = await createAccount("grace");
+    const aborted = await createVideo(account.id, { status: "ABORTED" });
+    const theirs = await createVideo(other.id, { status: "READY", uploadedAt: new Date() });
+    const send = stubS3();
+
+    await remove(account.id, aborted.id, 404);
+    await remove(account.id, randomUUID(), 404);
+    const res = await remove(account.id, theirs.id, 404);
+
+    expect(res.body.error.code).toBe("video_not_found");
+    expect(send).not.toHaveBeenCalled();
+    expect(await db.video.findUnique({ where: { id: theirs.id } })).not.toBeNull();
+  });
+
+  it("keeps the video, so it can be deleted again, when S3 fails", async () => {
+    const account = await createAccount();
+    const video = await createVideo(account.id, { status: "READY", uploadedAt: new Date() });
+    vi.spyOn(s3, "send").mockRejectedValue(new Error("S3 is down"));
+
+    await remove(account.id, video.id, 500);
+
+    expect(await db.video.findUnique({ where: { id: video.id } })).not.toBeNull();
+  });
+
+  it("requires a session", async () => {
+    await request(app).delete(`/api/videos/${randomUUID()}`).expect(401);
   });
 });
