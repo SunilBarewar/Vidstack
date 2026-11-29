@@ -4,6 +4,7 @@ import { pino } from "pino";
 import request from "supertest";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { createApp } from "@/app";
+import { verifyPlaybackToken } from "@/lib/playback-token";
 import { signToken } from "@/utils/auth/token";
 
 const app = createApp({
@@ -23,7 +24,7 @@ async function createAccount(name = "ada", embedDomains: string[] = []) {
   });
 }
 
-/** A ready video with one 720p version. */
+/** A ready video with one 720p streaming size. */
 async function createReadyVideo(
   accountId: string,
   overrides: { visibility?: "PRIVATE" | "PUBLIC"; status?: "READY" | "PROCESSING" } = {},
@@ -47,10 +48,10 @@ async function createReadyVideo(
   await db.videoRendition.create({
     data: {
       videoId: id,
-      format: "MP4",
+      format: "HLS",
       height: 720,
       width: 1280,
-      s3Key: `transcoded/${accountId}/${id}/mp4/720p.mp4`,
+      s3Key: `transcoded/${accountId}/${id}/hls/720p/index.m3u8`,
       sizeBytes: 1000n,
       durationSeconds: 5,
     },
@@ -76,10 +77,11 @@ describe("GET /api/embed/:id/playback (Postgres)", () => {
     const direct = await embed(video.id, parentQuery("https://example.com"));
     const sub = await embed(video.id, parentQuery("https://www.shop.test"));
 
-    expect(direct.body.data.sources[0].height).toBe(720);
-    expect(
-      new URL(direct.body.data.sources[0].url).searchParams.get("X-Amz-Signature"),
-    ).toBeTruthy();
+    for (const res of [direct, sub]) {
+      const url = new URL(res.body.data.hlsUrl, "http://localhost");
+      expect(url.pathname).toBe(`/api/hls/${video.id}/master.m3u8`);
+      expect(await verifyPlaybackToken(url.searchParams.get("token") ?? "")).toBe(video.id);
+    }
     expect(sub.body.data.title).toBe("clip");
   });
 
@@ -87,7 +89,7 @@ describe("GET /api/embed/:id/playback (Postgres)", () => {
     const account = await createAccount();
     const video = await createReadyVideo(account.id);
     const res = await embed(video.id);
-    expect(res.body.data.sources).toHaveLength(1);
+    expect(res.body.data.hlsUrl).toContain(`/api/hls/${video.id}/master.m3u8?token=`);
   });
 
   it("refuses a website the owner didn't allow, and a framed page with no known website", async () => {

@@ -6,6 +6,7 @@ import { DeleteObjectsCommand, ListObjectsV2Command } from "@aws-sdk/client-s3";
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createApp } from "@/app";
 import { s3 } from "@/lib/s3";
+import { verifyPlaybackToken } from "@/lib/playback-token";
 import { signToken } from "@/utils/auth/token";
 
 const app = createApp({
@@ -337,17 +338,17 @@ describe("GET /api/videos/:id/playback (Postgres)", () => {
     return db.videoRendition.create({
       data: {
         videoId,
-        format: "MP4",
+        format: "HLS",
         height,
         width: Math.round((height * 16) / 9),
-        s3Key: `transcoded/${accountId}/${videoId}/mp4/${height}p.mp4`,
+        s3Key: `transcoded/${accountId}/${videoId}/hls/${height}p/index.m3u8`,
         sizeBytes: 1000n,
         durationSeconds: 12.5,
       },
     });
   }
 
-  it("returns a signed link for each version, largest first", async () => {
+  it("returns the address of the master playlist, with a token for just this video", async () => {
     const account = await createAccount();
     const video = await createVideo(account.id, { status: "READY", uploadedAt: new Date() });
     await addRendition(video.id, account.id, 480);
@@ -355,14 +356,29 @@ describe("GET /api/videos/:id/playback (Postgres)", () => {
 
     const res = await playback(account.id, video.id);
 
-    const { sources, durationSeconds } = res.body.data;
+    const { hlsUrl, durationSeconds, title, expiresIn } = res.body.data;
+    expect(title).toBe("clip");
     expect(durationSeconds).toBe(12.5);
-    expect(sources.map((s: { height: number }) => s.height)).toEqual([1080, 480]);
-    expect(sources[0].type).toBe("video/mp4");
-    const url = new URL(sources[0].url);
-    expect(url.pathname).toBe(`/transcoded/${account.id}/${video.id}/mp4/1080p.mp4`);
-    expect(url.searchParams.get("X-Amz-Signature")).toBeTruthy();
-    expect(url.searchParams.get("X-Amz-Expires")).toBe("3600");
+    expect(expiresIn).toBe(6 * 60 * 60);
+    const url = new URL(hlsUrl, "http://localhost");
+    expect(url.pathname).toBe(`/api/hls/${video.id}/master.m3u8`);
+    expect(await verifyPlaybackToken(url.searchParams.get("token") ?? "")).toBe(video.id);
+    // The old direct links are gone: the player only gets the playlist.
+    expect(res.body.data).not.toHaveProperty("sources");
+  });
+
+  it("returns an address the HLS route accepts", async () => {
+    const account = await createAccount();
+    const video = await createVideo(account.id, { status: "READY", uploadedAt: new Date() });
+    await addRendition(video.id, account.id, 720);
+    vi.spyOn(s3, "send").mockImplementation((async () => ({
+      Body: { transformToString: async () => "#EXTM3U\n720p/index.m3u8\n" },
+    })) as unknown as typeof s3.send);
+
+    const res = await playback(account.id, video.id);
+    const playlist = await request(app).get(res.body.data.hlsUrl).expect(200);
+
+    expect(playlist.text).toContain("720p/index.m3u8?token=");
   });
 
   it("isn't available until the video is ready", async () => {

@@ -65,17 +65,14 @@ export async function deleteVideoFiles(
   }
 }
 
-/** How long a playback URL works. Long enough to watch a film from one page load. */
-export const PLAYBACK_URL_TTL_SECONDS = 60 * 60; // 1 hour
-
 /**
- * A temporary link a browser can stream `key` from. The bucket stays private: the link stops
- * working after `PLAYBACK_URL_TTL_SECONDS`, so a copied link doesn't give access for good.
+ * A temporary link a browser can stream `key` from, valid for `expiresIn` seconds. The bucket stays
+ * private: the link stops working after that, so a copied link doesn't give access for good.
  */
 export function signPlaybackUrl(
   key: string,
   contentType: string,
-  expiresIn = PLAYBACK_URL_TTL_SECONDS,
+  expiresIn: number,
 ): Promise<string> {
   return getSignedUrl(
     s3,
