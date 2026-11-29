@@ -1,0 +1,18 @@
+# Dependencies and build output are made inside the image.
+**/node_modules
+**/dist
+**/*.tsbuildinfo
+**/src/generated
+
+# The worker's temporary job files.
+**/tmp
+
+# Secrets and local settings never go into an image.
+**/.env
+**/.env.*
+!**/.env.example
+
+# Large or irrelevant to the build.
+.git
+coverage
+test-video-*.mp4
