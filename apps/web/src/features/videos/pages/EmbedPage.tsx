@@ -2,7 +2,6 @@ import { useParams } from "react-router";
 import { Spinner } from "@/components/ui/Spinner";
 import { VideoPlayer } from "@/features/videos/components/VideoPlayer";
 import { useEmbedPlayback } from "@/features/videos/hooks/useEmbedPlayback";
-import { pickSource } from "@/features/videos/utils/playback";
 
 /** What to tell a viewer, in a few words, when the video can't be shown. */
 const messages = {
@@ -18,7 +17,6 @@ const messages = {
 export function EmbedPage() {
   const { id = "" } = useParams();
   const { state, retry } = useEmbedPlayback(id);
-  const source = state.phase === "ready" ? pickSource(state.playback.sources) : undefined;
 
   return (
     <div className="h-screen bg-black text-white">
@@ -28,8 +26,13 @@ export function EmbedPage() {
         </div>
       )}
 
-      {state.phase === "ready" && source && (
-        <VideoPlayer key={source.url} source={source} title={state.playback.title} fill />
+      {state.phase === "ready" && (
+        <VideoPlayer
+          key={state.playback.hlsUrl}
+          src={state.playback.hlsUrl}
+          title={state.playback.title}
+          fill
+        />
       )}
 
       {(state.phase === "unavailable" ||

@@ -52,24 +52,16 @@ export function listVideos(
   return apiRequest<VideoPage>(`/videos${query}`, { signal });
 }
 
-/** One converted version of a video, with a temporary link to stream it from. */
-export interface PlaybackSource {
-  height: number;
-  width: number;
-  type: string;
-  url: string;
-}
-
 export interface Playback {
   title: string;
   durationSeconds: number;
-  /** Largest first. */
-  sources: PlaybackSource[];
-  /** How long the links work, in seconds. */
+  /** The video's HLS playlist. It carries a token that works for `expiresIn` seconds. */
+  hlsUrl: string;
+  /** How long `hlsUrl` works, in seconds. */
   expiresIn: number;
 }
 
-/** Where to stream a ready video from. The links are temporary, so ask again rather than saving them. */
+/** Where to stream a ready video from. The address is temporary, so ask again rather than saving it. */
 export function getPlayback(id: string, signal?: AbortSignal) {
   return apiRequest<Playback>(`/videos/${encodeURIComponent(id)}/playback`, { signal });
 }

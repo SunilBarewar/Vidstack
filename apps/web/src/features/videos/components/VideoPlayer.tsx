@@ -1,27 +1,27 @@
 import "@videojs/react/video/skin.css";
-import { Video, VideoPlayer as Player, VideoSkin } from "@videojs/react/video";
-import type { PlaybackSource } from "@/features/videos/api/videos";
+import { HlsJsVideo } from "@videojs/react/media/hlsjs-video";
+import { VideoPlayer as Player, VideoSkin } from "@videojs/react/video";
 
 interface VideoPlayerProps {
-  source: PlaybackSource;
+  /** The address of the video's HLS playlist. */
+  src: string;
   title: string;
-  /** Fill the space around it, with square corners, instead of sizing itself to the video. */
+  /** Fill the space around it, with square corners, instead of sizing itself to a 16:9 box. */
   fill?: boolean;
 }
 
-/** Plays one version of a video, with the player's own controls. */
-export function VideoPlayer({ source, title, fill = false }: VideoPlayerProps) {
+/**
+ * Streams a video with the player's own controls. The player starts at a size that suits the
+ * connection and switches as it changes, and the settings menu lets the viewer pick one.
+ */
+export function VideoPlayer({ src, title, fill = false }: VideoPlayerProps) {
   return (
     <Player>
       <VideoSkin
         className={fill ? "bg-black" : "overflow-hidden rounded-2xl bg-black"}
-        style={
-          fill
-            ? { width: "100%", height: "100%" }
-            : { width: "100%", aspectRatio: `${source.width} / ${source.height}` }
-        }
+        style={fill ? { width: "100%", height: "100%" } : { width: "100%", aspectRatio: "16 / 9" }}
       >
-        <Video src={source.url} playsInline preload="metadata" aria-label={title} />
+        <HlsJsVideo src={src} playsInline preload="metadata" aria-label={title} />
       </VideoSkin>
     </Player>
   );

@@ -6,13 +6,11 @@ import { ArrowLeftIcon } from "@/components/ui/icons";
 import { Spinner } from "@/components/ui/Spinner";
 import { VideoPlayer } from "@/features/videos/components/VideoPlayer";
 import { usePlayback } from "@/features/videos/hooks/usePlayback";
-import { pickSource } from "@/features/videos/utils/playback";
 
 /** Watch one of your own videos. */
 export function WatchPage() {
   const { id = "" } = useParams();
   const { state, retry } = usePlayback(id);
-  const source = state.phase === "ready" ? pickSource(state.playback.sources) : undefined;
 
   return (
     <main className="mx-auto max-w-4xl px-4 py-8 sm:px-6 sm:py-12">
@@ -29,12 +27,12 @@ export function WatchPage() {
         </div>
       )}
 
-      {state.phase === "ready" && source && (
+      {state.phase === "ready" && (
         <div className="animate-fade-up">
           <VideoPlayer
-            // A new link means a new player, so it never keeps playing from an expired one.
-            key={source.url}
-            source={source}
+            // A new address means a new player, so it never keeps playing from an expired one.
+            key={state.playback.hlsUrl}
+            src={state.playback.hlsUrl}
             title={state.playback.title}
           />
           <h1 className="mt-5 text-2xl font-semibold tracking-tight">{state.playback.title}</h1>
