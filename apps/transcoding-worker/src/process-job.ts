@@ -6,6 +6,7 @@ import { shutdownSignal } from "@/lib/shutdown";
 import { createWorkDir, removeWorkDir } from "@/lib/work-dir";
 import { downloadSource } from "@/steps/download-source";
 import { finalizeVideo } from "@/steps/finalize-video";
+import { packageHls } from "@/steps/package-hls";
 import { transcodeVideo } from "@/steps/transcode-video";
 import { uploadOutputs } from "@/steps/upload-outputs";
 import { verifyVideo } from "@/steps/verify-video";
@@ -51,11 +52,16 @@ export async function processTranscodeJob(
       "video transcoded",
     );
 
-    // 4. Upload the transcoded videos back to S3
-    const uploaded = await uploadOutputs(video, renditions, shutdownSignal);
-    log.info({ keys: uploaded.map(({ s3Key }) => s3Key) }, "renditions uploaded");
+    // 4. Cut each size into streaming segments. The MP4s only live in the work directory: they
+    // are the input for this step and are deleted with it.
+    const hls = await packageHls(renditions, workDir, source.durationSeconds, shutdownSignal);
+    log.info({ sizes: hls.variants.map(({ height }) => height) }, "video packaged for streaming");
 
-    // 5. Update the database
+    // 5. Upload the streaming files back to S3
+    const uploaded = await uploadOutputs(video, hls, shutdownSignal);
+    log.info({ masterKey: uploaded.masterKey }, "streaming files uploaded");
+
+    // 6. Update the database
     await finalizeVideo(video, source, uploaded);
 
     log.info("transcoding finished");
@@ -69,7 +75,7 @@ export async function processTranscodeJob(
     }
     throw error;
   } finally {
-    // 6. Clean up files, on success and failure alike. A cleanup error must not hide the
+    // 7. Clean up files, on success and failure alike. A cleanup error must not hide the
     // error that made the job fail, so it is only logged.
     await removeWorkDir(workDir).catch((error: unknown) => {
       log.warn({ err: error, workDir }, "failed to remove work directory");

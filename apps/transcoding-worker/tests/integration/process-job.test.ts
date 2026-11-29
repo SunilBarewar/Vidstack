@@ -105,7 +105,7 @@ const leftoverDirs = (videoId: string) =>
   })();
 
 describe.skipIf(!hasFfmpeg)("processTranscodeJob (real database and ffmpeg)", () => {
-  it("downloads, transcodes, uploads and marks the video ready, then cleans up", async () => {
+  it("downloads, transcodes, packages for streaming, uploads and marks the video ready, then cleans up", async () => {
     const video = await createUploadedVideo();
     const puts = stubS3();
 
@@ -117,9 +117,24 @@ describe.skipIf(!hasFfmpeg)("processTranscodeJob (real database and ffmpeg)", ()
     });
     expect(row.status).toBe("READY");
     expect(row.renditions.map((r) => r.height)).toEqual([720, 480, 360]);
-    expect(row.renditions[0]?.s3Key).toBe(`transcoded/${video.accountId}/${video.id}/mp4/720p.mp4`);
-    expect(puts.map((p) => p.Key)).toEqual(row.renditions.map((r) => r.s3Key));
-    expect(puts.every((p) => p.ContentType === "video/mp4")).toBe(true);
+    const hlsPrefix = `transcoded/${video.accountId}/${video.id}/hls/`;
+    expect(row.renditions.every((r) => r.format === "HLS")).toBe(true);
+    expect(row.renditions[0]?.s3Key).toBe(`${hlsPrefix}720p/index.m3u8`);
+
+    // Only the streaming files go to S3: no MP4, and the master playlist is the last file.
+    expect(puts.every((p) => p.Key?.startsWith(hlsPrefix))).toBe(true);
+    expect(puts.some((p) => p.Key?.endsWith(".mp4"))).toBe(false);
+    expect(puts.at(-1)).toEqual({
+      Key: `${hlsPrefix}master.m3u8`,
+      ContentType: "application/vnd.apple.mpegurl",
+    });
+    for (const rendition of row.renditions) {
+      expect(puts.map((p) => p.Key)).toContain(rendition.s3Key);
+    }
+    expect(puts.filter((p) => p.Key?.endsWith(".ts")).length).toBeGreaterThanOrEqual(3);
+    expect(
+      puts.filter((p) => p.Key?.endsWith(".ts")).every((p) => p.ContentType === "video/mp2t"),
+    ).toBe(true);
     expect(leftoverDirs(video.id)).toEqual([]);
   });
 

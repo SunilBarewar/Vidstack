@@ -3,7 +3,7 @@ import { UnrecoverableError } from "bullmq";
 import { db, disconnectDatabase, type VideoStatus } from "@vidstack/database";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { finalizeVideo } from "@/steps/finalize-video";
-import type { UploadedRendition } from "@/steps/upload-outputs";
+import type { UploadedOutputs } from "@/steps/upload-outputs";
 
 const EMAIL = "worker@finalize-video-test.example";
 
@@ -36,14 +36,19 @@ async function createVideo(status: VideoStatus) {
   });
 }
 
-function rendition(videoId: string, height: number, sizeBytes = 1000): UploadedRendition {
+/** A streaming upload with one size per height. */
+function uploaded(
+  videoId: string,
+  ...sizes: [height: number, sizeBytes?: number][]
+): UploadedOutputs {
   return {
-    height,
-    width: Math.round((height * 16) / 9),
-    maxVideoKbps: 1000,
-    filePath: `/not/used/${height}p.mp4`,
-    sizeBytes,
-    s3Key: `transcoded/acc/${videoId}/mp4/${height}p.mp4`,
+    masterKey: `transcoded/acc/${videoId}/hls/master.m3u8`,
+    variants: sizes.map(([height, sizeBytes = 1000]) => ({
+      height,
+      width: Math.round((height * 16) / 9),
+      playlistKey: `transcoded/acc/${videoId}/hls/${height}p/index.m3u8`,
+      sizeBytes,
+    })),
   };
 }
 
@@ -55,10 +60,7 @@ describe("finalizeVideo", () => {
   it("saves every rendition and marks the video ready", async () => {
     const video = await createVideo("PROCESSING");
 
-    await finalizeVideo(video, source, [
-      rendition(video.id, 720, 5_000_000_000),
-      rendition(video.id, 360),
-    ]);
+    await finalizeVideo(video, source, uploaded(video.id, [720, 5_000_000_000], [360]));
 
     const row = await db.video.findUniqueOrThrow({ where: { id: video.id } });
     expect(row.status).toBe("READY");
@@ -67,24 +69,24 @@ describe("finalizeVideo", () => {
 
     expect(await renditionsOf(video.id)).toMatchObject([
       {
-        format: "MP4",
+        format: "HLS",
         height: 720,
         width: 1280,
-        s3Key: `transcoded/acc/${video.id}/mp4/720p.mp4`,
+        s3Key: `transcoded/acc/${video.id}/hls/720p/index.m3u8`,
         sizeBytes: 5_000_000_000n,
         durationSeconds: 12.5,
       },
-      { format: "MP4", height: 360, width: 640, sizeBytes: 1000n },
+      { format: "HLS", height: 360, width: 640, sizeBytes: 1000n },
     ]);
   });
 
   it("updates the rows instead of adding more when it runs again", async () => {
     const video = await createVideo("PROCESSING");
-    await finalizeVideo(video, source, [rendition(video.id, 720, 1000)]);
+    await finalizeVideo(video, source, uploaded(video.id, [720, 1000]));
 
     // A retry after the video went back to PROCESSING, with a different file size.
     await db.video.update({ where: { id: video.id }, data: { status: "PROCESSING" } });
-    await finalizeVideo(video, source, [rendition(video.id, 720, 2000)]);
+    await finalizeVideo(video, source, uploaded(video.id, [720, 2000]));
 
     const rows = await renditionsOf(video.id);
     expect(rows).toHaveLength(1);
@@ -96,7 +98,7 @@ describe("finalizeVideo", () => {
     async (status) => {
       const video = await createVideo(status);
 
-      await expect(finalizeVideo(video, source, [rendition(video.id, 720)])).rejects.toBeInstanceOf(
+      await expect(finalizeVideo(video, source, uploaded(video.id, [720]))).rejects.toBeInstanceOf(
         UnrecoverableError,
       );
 
@@ -107,7 +109,7 @@ describe("finalizeVideo", () => {
 
   it("deletes the renditions along with the video", async () => {
     const video = await createVideo("PROCESSING");
-    await finalizeVideo(video, source, [rendition(video.id, 720)]);
+    await finalizeVideo(video, source, uploaded(video.id, [720]));
 
     await db.video.delete({ where: { id: video.id } });
 
