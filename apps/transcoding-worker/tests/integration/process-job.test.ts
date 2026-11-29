@@ -81,6 +81,13 @@ function stubS3() {
   return puts;
 }
 
+/** A stub that must never be called, for checking that nothing touches S3. */
+function stubS3Calls() {
+  return vi.spyOn(s3, "send").mockImplementation((async () => {
+    throw new Error("unexpected S3 call");
+  }) as typeof s3.send);
+}
+
 const fakeJob = (videoId: string) =>
   ({
     id: `job-${videoId}`,
@@ -113,6 +120,17 @@ describe.skipIf(!hasFfmpeg)("processTranscodeJob (real database and ffmpeg)", ()
     expect(row.renditions[0]?.s3Key).toBe(`transcoded/${video.accountId}/${video.id}/mp4/720p.mp4`);
     expect(puts.map((p) => p.Key)).toEqual(row.renditions.map((r) => r.s3Key));
     expect(puts.every((p) => p.ContentType === "video/mp4")).toBe(true);
+    expect(leftoverDirs(video.id)).toEqual([]);
+  });
+
+  it("does nothing, and does not fail, for a video that is already ready", async () => {
+    const video = await createUploadedVideo();
+    await db.video.update({ where: { id: video.id }, data: { status: "READY" } });
+    const send = stubS3Calls();
+
+    await expect(processTranscodeJob(fakeJob(video.id))).resolves.toBeUndefined();
+
+    expect(send).not.toHaveBeenCalled();
     expect(leftoverDirs(video.id)).toEqual([]);
   });
 

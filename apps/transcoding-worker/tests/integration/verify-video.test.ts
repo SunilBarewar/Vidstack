@@ -61,11 +61,17 @@ describe("verifyVideo", () => {
     expect((await stored(video.id)).failureReason).toBeNull();
   });
 
+  it("returns null for a video that is already ready, so a duplicate job does nothing", async () => {
+    const video = await createVideo("READY");
+    await expect(verifyVideo(video.id)).resolves.toBeNull();
+    expect((await stored(video.id)).status).toBe("READY");
+  });
+
   it("fails without retrying when the video does not exist", async () => {
     await expect(verifyVideo(randomUUID())).rejects.toBeInstanceOf(UnrecoverableError);
   });
 
-  it.each<VideoStatus>(["UPLOADING", "READY", "FAILED", "ABORTED"])(
+  it.each<VideoStatus>(["UPLOADING", "FAILED", "ABORTED"])(
     "fails without retrying when the video is %s, and leaves it alone",
     async (status) => {
       const video = await createVideo(status);

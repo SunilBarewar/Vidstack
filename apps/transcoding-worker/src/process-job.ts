@@ -23,6 +23,10 @@ export async function processTranscodeJob(
 
   // 1. Verify the video exists and is ready to transcode
   const video = await verifyVideo(videoId);
+  if (!video) {
+    log.info("video is already transcoded, nothing to do");
+    return;
+  }
   log.info({ s3Key: video.s3Key }, "transcoding started");
 
   const workDir = await createWorkDir(WORK_DIR, videoId);

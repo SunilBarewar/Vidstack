@@ -5,10 +5,17 @@ import { TRANSCODABLE_STATUSES } from "@/lib/video-status";
 /**
  * Loads the video and marks it PROCESSING. Retrying can't fix a missing video or one in the
  * wrong state, so those fail the job straight away instead of using up its attempts.
+ *
+ * Returns null for a video that is already READY: the job is a duplicate, or was delivered again
+ * after its work finished but before BullMQ recorded it. There is nothing left to do, so that is
+ * not a failure.
  */
-export async function verifyVideo(videoId: string): Promise<VideoModel> {
+export async function verifyVideo(videoId: string): Promise<VideoModel | null> {
   const video = await db.video.findUnique({ where: { id: videoId } });
   if (!video) throw new UnrecoverableError(`video ${videoId} does not exist`);
+
+  if (video.status === "READY") return null;
+
   if (!TRANSCODABLE_STATUSES.includes(video.status)) {
     throw new UnrecoverableError(`video ${videoId} is ${video.status}, not UPLOADED`);
   }
