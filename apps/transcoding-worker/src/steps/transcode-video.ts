@@ -8,6 +8,8 @@ export interface TranscodedRendition {
   height: number;
   /** The width the output really has, which follows from the source's shape. */
   width: number;
+  /** The cap on its video bitrate, in kilobits per second. */
+  maxVideoKbps: number;
   filePath: string;
   sizeBytes: number;
 }
@@ -57,6 +59,7 @@ export async function transcodeVideo(
     renditions.push({
       height: output.height,
       width: output.width,
+      maxVideoKbps: rendition.maxVideoKbps,
       filePath,
       sizeBytes: (await stat(filePath)).size,
     });

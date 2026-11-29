@@ -40,6 +40,7 @@ function rendition(videoId: string, height: number, sizeBytes = 1000): UploadedR
   return {
     height,
     width: Math.round((height * 16) / 9),
+    maxVideoKbps: 1000,
     filePath: `/not/used/${height}p.mp4`,
     sizeBytes,
     s3Key: `transcoded/acc/${videoId}/mp4/${height}p.mp4`,

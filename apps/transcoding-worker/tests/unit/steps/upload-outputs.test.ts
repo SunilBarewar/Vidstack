@@ -19,7 +19,7 @@ afterEach(async () => {
 async function rendition(height: number, content: string): Promise<TranscodedRendition> {
   const filePath = path.join(dir, `${height}p.mp4`);
   await writeFile(filePath, content);
-  return { height, width: height * 2, filePath, sizeBytes: content.length };
+  return { height, width: height * 2, maxVideoKbps: 1000, filePath, sizeBytes: content.length };
 }
 
 const video = { id: "vid-1", accountId: "acc-1" };

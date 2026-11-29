@@ -14,6 +14,9 @@ export interface Rendition {
  */
 export const SEGMENT_SECONDS = 6;
 
+/** The audio bitrate, in kilobits per second. */
+export const AUDIO_KBPS = 128;
+
 /** The sizes we offer, largest first. */
 const LADDER: Rendition[] = [
   { height: 1080, maxVideoKbps: 5000 },
@@ -71,7 +74,7 @@ export function buildFfmpegArgs(
     "0",
     "-pix_fmt",
     "yuv420p",
-    ...(info.hasAudio ? ["-c:a", "aac", "-b:a", "128k"] : []),
+    ...(info.hasAudio ? ["-c:a", "aac", "-b:a", `${AUDIO_KBPS}k`] : []),
     // Put the index at the start of the file so a player can begin before it has all of it.
     "-movflags",
     "+faststart",
