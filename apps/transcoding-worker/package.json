@@ -4,7 +4,8 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "tsx watch --env-file-if-exists=.env src/main.ts",
+    "build:deps": "pnpm --filter \"@vidstack/transcoding-worker^...\" build",
+    "dev": "pnpm build:deps && tsx watch --env-file-if-exists=.env src/main.ts",
     "build": "tsc -b tsconfig.build.json && tsc-alias -p tsconfig.build.json --resolve-full-paths",
     "start": "node --enable-source-maps dist/main.js",
     "typecheck": "tsc -b tsconfig.build.json && tsc -p tsconfig.json",
@@ -13,6 +14,8 @@
   "dependencies": {
     "@vidstack/database": "workspace:*",
     "@vidstack/logger": "workspace:*",
+    "@vidstack/queue": "workspace:*",
+    "bullmq": "6.7.10",
     "zod": "4.6.7"
   },
   "devDependencies": {

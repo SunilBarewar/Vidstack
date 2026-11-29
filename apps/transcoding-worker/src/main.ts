@@ -1,15 +1,21 @@
 import { connectDatabase, disconnectDatabase } from "@vidstack/database";
+import { createRedisConnection, type RedisConnection } from "@vidstack/queue";
+import type { Worker } from "bullmq";
 import { env } from "@/config/env";
+import { createTranscodeWorker } from "@/queue/transcode-worker";
 import { logger } from "./utils/logger";
 
 let shuttingDown = false;
+let connection: RedisConnection | undefined;
+let worker: Worker | undefined;
 
 async function start(): Promise<void> {
   // Fail at boot, not on the first job, if the database is unreachable.
   await connectDatabase();
 
-  // The queue worker will be started here.
-  logger.info({ env: env.NODE_ENV }, "transcoding worker started");
+  connection = createRedisConnection(env.REDIS_URL);
+  worker = createTranscodeWorker(connection, env.TRANSCODE_CONCURRENCY);
+  logger.info({ concurrency: env.TRANSCODE_CONCURRENCY }, "transcoding worker started");
 }
 
 start().catch((error: unknown) => {
@@ -40,7 +46,10 @@ async function shutdown(exitCode: number): Promise<void> {
   forceExit.unref();
 
   try {
-    // The queue worker will be closed here, letting the current job finish.
+    // Stop taking jobs and let the running one finish. If it outlasts the shutdown timeout,
+    // it is abandoned and BullMQ hands it to a worker once its lock expires.
+    await worker?.close();
+    await connection?.quit();
     await disconnectDatabase();
     logger.info("shutdown complete");
   } catch (error) {
