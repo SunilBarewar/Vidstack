@@ -42,6 +42,11 @@ export function VideoRow({ video }: { video: Video }) {
         <div className="flex flex-col items-start gap-1 sm:items-end">
           <StatusBadge status={video.status} />
           <p className="text-[12px] text-fg-subtle">{when}</p>
+          {failed && video.failureReason && (
+            <p className="max-w-64 truncate text-[12px] text-danger" title={video.failureReason}>
+              {video.failureReason}
+            </p>
+          )}
         </div>
         {unfinished && (
           <ButtonLink to="/upload" variant="secondary" className="h-9 shrink-0 px-3">

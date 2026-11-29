@@ -16,6 +16,8 @@ export interface Video {
   sizeBytes: number;
   status: VideoStatus;
   uploadedAt: string | null;
+  /** Why transcoding failed. Only set when the status is FAILED. */
+  failureReason: string | null;
   createdAt: string;
   updatedAt: string;
 }
