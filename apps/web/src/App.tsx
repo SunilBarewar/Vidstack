@@ -7,7 +7,7 @@ import {
   RequireAuth,
 } from "@/features/auth";
 import { UploadPage } from "@/features/uploads";
-import { VideosPage } from "@/features/videos";
+import { VideosPage, WatchPage } from "@/features/videos";
 import { AppLayout } from "@/layouts/AppLayout";
 
 const router = createBrowserRouter([
@@ -19,6 +19,7 @@ const router = createBrowserRouter([
         children: [
           { path: "/", element: <VideosPage /> },
           { path: "/upload", element: <UploadPage /> },
+          { path: "/videos/:id", element: <WatchPage /> },
         ],
       },
     ],
