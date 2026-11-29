@@ -13,10 +13,13 @@ export function createTranscodeWorker(
   });
 
   worker.on("active", (job) => logger.info({ jobId: job.id }, "job started"));
+
   worker.on("completed", (job) => logger.info({ jobId: job.id }, "job completed"));
+
   worker.on("failed", (job, error) =>
     logger.error({ err: error, jobId: job?.id, attemptsMade: job?.attemptsMade }, "job failed"),
   );
+
   // Redis connection trouble and the like. Without a listener, Node would crash on it.
   worker.on("error", (error) => logger.error({ err: error }, "worker error"));
 

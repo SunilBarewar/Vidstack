@@ -13,8 +13,12 @@ async function start(): Promise<void> {
   // Fail at boot, not on the first job, if the database is unreachable.
   await connectDatabase();
 
+  // create redis connection
   connection = createRedisConnection(env.REDIS_URL);
+
+  // create worker
   worker = createTranscodeWorker(connection, env.TRANSCODE_CONCURRENCY);
+
   logger.info({ concurrency: env.TRANSCODE_CONCURRENCY }, "transcoding worker started");
 }
 
