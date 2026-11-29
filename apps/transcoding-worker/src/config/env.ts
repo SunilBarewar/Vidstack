@@ -5,6 +5,10 @@ const envSchema = z.object({
   LOG_LEVEL: z.enum(["fatal", "error", "warn", "info", "debug", "trace", "silent"]).default("info"),
   DATABASE_URL: z.url(),
   REDIS_URL: z.url(),
+  S3_REGION: z.string().min(1),
+  S3_BUCKET: z.string().min(1),
+  AWS_ACCESS_KEY_ID: z.string().min(1),
+  AWS_SECRET_ACCESS_KEY: z.string().min(1),
   /** How many videos this process transcodes at once. Transcoding is CPU heavy, so keep it low. */
   TRANSCODE_CONCURRENCY: z.coerce.number().int().positive().default(1),
   /** How long to wait for in-flight work on shutdown before forcing exit. */
