@@ -5,6 +5,7 @@ import { AccountMenu } from "@/features/auth";
 const links = [
   { to: "/", label: "Videos", end: true },
   { to: "/upload", label: "Upload", end: false },
+  { to: "/settings", label: "Settings", end: false },
 ];
 
 /** The shell around every signed-in page: the header with its navigation, then the page. */
