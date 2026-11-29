@@ -2,7 +2,7 @@ import { connectDatabase, disconnectDatabase } from "@vidstack/database";
 import { createRedisConnection, type RedisConnection } from "@vidstack/queue";
 import type { Worker } from "bullmq";
 import { env } from "@/config/env";
-import { createTranscodeWorker } from "@/queue/transcode-worker";
+import { createTranscodeWorker } from "@/queue-worker";
 import { logger } from "./utils/logger";
 
 let shuttingDown = false;

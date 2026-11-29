@@ -1,6 +1,6 @@
 import { UnrecoverableError } from "bullmq";
 import { describe, expect, it } from "vitest";
-import { isFinalFailure } from "@/queue/transcode-worker";
+import { isFinalFailure } from "@/queue-worker";
 
 const job = (attemptsMade: number, attempts?: number) => ({
   attemptsMade,
