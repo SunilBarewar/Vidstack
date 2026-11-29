@@ -28,6 +28,14 @@ export interface VideoPage {
   nextCursor: string | null;
 }
 
+/** Deletes the video, its converted versions and all its files for good. */
+export function deleteVideo(id: string, signal?: AbortSignal) {
+  return apiRequest<{ id: string }>(`/videos/${encodeURIComponent(id)}`, {
+    method: "DELETE",
+    signal,
+  });
+}
+
 /** One page of the account's videos, newest first. */
 export function listVideos(
   { cursor, limit }: { cursor?: string | null; limit?: number } = {},

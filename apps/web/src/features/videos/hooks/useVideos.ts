@@ -1,12 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { listVideos, type Video } from "@/features/videos/api/videos";
+import { deleteVideo, listVideos, type Video } from "@/features/videos/api/videos";
 
 type Phase = "loading" | "ready" | "error";
 type MoreState = "idle" | "loading" | "error";
 
 /**
  * The account's videos, loaded a page at a time. `loadMore` adds the next page; `retry` tries
- * the first page again after it failed.
+ * the first page again after it failed; `remove` deletes one.
  */
 export function useVideos() {
   const [videos, setVideos] = useState<Video[]>([]);
@@ -59,5 +59,14 @@ export function useVideos() {
     }
   }, [nextCursor, more]);
 
-  return { videos, phase, hasMore: nextCursor !== null, more, loadMore, retry };
+  /**
+   * Deletes a video on the server and then takes it off the list. Throws if the server refuses, so
+   * the caller can say why and leave the video where it is.
+   */
+  const remove = useCallback(async (id: string) => {
+    await deleteVideo(id);
+    setVideos((prev) => prev.filter((video) => video.id !== id));
+  }, []);
+
+  return { videos, phase, hasMore: nextCursor !== null, more, loadMore, retry, remove };
 }

@@ -9,7 +9,7 @@ import { useVideos } from "@/features/videos/hooks/useVideos";
 
 export function VideosPage() {
   const { account } = useAuth();
-  const { videos, phase, hasMore, more, loadMore, retry } = useVideos();
+  const { videos, phase, hasMore, more, loadMore, retry, remove } = useVideos();
   const firstName = account?.name.trim().split(/\s+/)[0];
 
   return (
@@ -44,7 +44,7 @@ export function VideosPage() {
 
       {phase === "ready" && videos.length > 0 && (
         <div className="flex flex-col gap-5">
-          <VideoList videos={videos} />
+          <VideoList videos={videos} onDelete={remove} />
 
           {more === "error" && <Alert>We couldn't load more videos. Try again.</Alert>}
           {hasMore && (
